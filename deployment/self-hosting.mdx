@@ -1,0 +1,184 @@
+---
+title: "Self-hosting"
+description: "Run InterviewLab locally for development or deploy it to a production server."
+---
+
+## Prerequisites
+
+Before you begin, make sure you have the following installed and available:
+
+- **Node.js 18.x or higher** — check with `node --version`
+- **npm** (bundled with Node.js)
+- **PostgreSQL** database — you can use a local instance or a hosted one such as [Supabase](https://supabase.com)
+- **Supabase account** — for authentication
+- **ElevenLabs account** — for the AI voice interviewer agent
+- **Google AI Studio account** — for Gemini API access
+
+<Note>
+  All external service credentials are configured through environment variables. See [Environment setup](/deployment/environment-setup) for instructions on obtaining each value.
+</Note>
+
+## Installation
+
+<Steps>
+  <Step title="Clone the repository">
+    ```bash
+    git clone https://github.com/bpobletem/InterviewLab.git
+    cd InterviewLab
+    ```
+  </Step>
+
+  <Step title="Install dependencies">
+    Installing dependencies also runs `prisma generate` automatically via the `postinstall` script, which generates the Prisma Client from your schema.
+
+    <CodeGroup>
+      ```bash npm
+      npm install
+      ```
+
+      ```bash yarn
+      yarn install
+      ```
+
+      ```bash pnpm
+      pnpm install
+      ```
+    </CodeGroup>
+  </Step>
+
+  <Step title="Set up environment variables">
+    Copy the provided template to a local environment file and fill in your credentials:
+
+    ```bash
+    cp env.template .env.local
+    ```
+
+    Open `.env.local` and set all eight variables. Refer to [Environment setup](/deployment/environment-setup) for where to find each value.
+
+    ```bash
+    DATABASE_URL="postgresql://..."
+    NEXT_PUBLIC_SUPABASE_URL="https://your-project-id.supabase.co"
+    NEXT_PUBLIC_SUPABASE_ANON_KEY="eyJ..."
+    SUPABASE_KEY="eyJ..."
+    NEXT_PUBLIC_AGENT_ID="your-agent-id"
+    NEXT_PUBLIC_WEBHOOK_SECRET="your-webhook-secret"
+    NEXT_PUBLIC_GEMINI_API_KEY="AIzaSy..."
+    API_KEY="your-strong-random-api-key"
+    ```
+  </Step>
+
+  <Step title="Run database migrations">
+    Apply all Prisma migrations to create the database schema. This creates tables for `area`, `career`, `institution`, `institution_email_domains`, `user`, `interview`, `conversation`, and `interview_result`.
+
+    ```bash
+    npm run prisma:migrate
+    ```
+
+    This runs `prisma migrate dev` under the hood. On a fresh database it will apply all migrations in sequence. You will be prompted to name any new migration if there are pending schema changes.
+
+    <Warning>
+      `prisma migrate dev` is intended for development only. For a production database, use `prisma migrate deploy` instead, which applies existing migrations without prompting.
+    </Warning>
+  </Step>
+
+  <Step title="Start the development server">
+    <CodeGroup>
+      ```bash npm
+      npm run dev
+      ```
+
+      ```bash yarn
+      yarn dev
+      ```
+
+      ```bash pnpm
+      pnpm dev
+      ```
+    </CodeGroup>
+
+    The application starts with Turbopack and is available at `http://localhost:3000`.
+  </Step>
+</Steps>
+
+## Building for production
+
+The build command runs `prisma generate` before `next build` to ensure the Prisma Client is up to date with the current schema:
+
+<CodeGroup>
+  ```bash npm
+  npm run build
+  ```
+
+  ```bash yarn
+  yarn build
+  ```
+
+  ```bash pnpm
+  pnpm build
+  ```
+</CodeGroup>
+
+After a successful build, start the production server:
+
+<CodeGroup>
+  ```bash npm
+  npm run start
+  ```
+
+  ```bash yarn
+  yarn start
+  ```
+
+  ```bash pnpm
+  pnpm start
+  ```
+</CodeGroup>
+
+<Tip>
+  For production deployments on platforms like Vercel or Railway, set the build command to `prisma generate && next build` and configure all environment variables in the platform's environment settings. The `DATABASE_URL` should point to the **Transaction pooler** connection string for serverless environments.
+</Tip>
+
+## Available scripts
+
+| Script | Command | Description |
+|---|---|---|
+| `dev` | `next dev --turbopack` | Start the development server with Turbopack |
+| `build` | `prisma generate && next build` | Generate Prisma Client and build for production |
+| `start` | `next start` | Start the production server after a build |
+| `lint` | `next lint` | Run ESLint across the codebase |
+| `test` | `jest` | Run the test suite |
+| `test:watch` | `jest --watch` | Run tests in watch mode |
+| `test:coverage` | `jest --coverage` | Run tests and generate a coverage report |
+| `prisma:migrate` | `prisma migrate dev` | Apply pending database migrations in development |
+
+## Database migrations
+
+InterviewLab uses [Prisma Migrate](https://www.prisma.io/docs/orm/prisma-migrate) to manage the database schema. Migration files live in `prisma/migrations/` and are applied in chronological order.
+
+The current migration history covers:
+
+- Initial schema with `area`, `career`, `institution`, and `user` tables
+- Auth relation and area–career relation additions
+- Institution email domain tracking (`institution_email_domains`)
+- Career and institution fields made required
+- Resume field rename
+- Conversation model update
+- `job_type` removed, `gender` field added to `user`
+- `interview` table updated with UUID primary key and `title` field
+- `interview_result` table added for storing Gemini AI feedback scores
+
+To apply migrations on a production database without interactive prompts:
+
+```bash
+npx prisma migrate deploy
+```
+
+To reset a development database and re-apply all migrations from scratch:
+
+```bash
+npx prisma migrate reset
+```
+
+<Warning>
+  `prisma migrate reset` drops all data in the database. Only use it in development environments.
+</Warning>

@@ -1,0 +1,124 @@
+---
+title: "AI feedback"
+description: "How InterviewLab generates, scores, and displays structured feedback for every completed interview."
+---
+
+After an interview session ends, InterviewLab automatically produces a detailed evaluation report. The process is fully asynchronous: ElevenLabs notifies the platform via a webhook, Gemini AI analyses the transcript, and the feedback page polls until results are ready.
+
+## How feedback is generated
+
+<Steps>
+  <Step title="ElevenLabs sends a webhook">
+    When the conversation disconnects, ElevenLabs posts a signed event to `/api/conversation/webhook`. The handler verifies the `ElevenLabs-Signature` header using HMAC-SHA256 and rejects requests older than 30 minutes.
+  </Step>
+  <Step title="Transcript is formatted and sent to Gemini">
+    The webhook handler retrieves the interview's CV and job description from the database, formats the transcript (labelling each turn as "Candidato" or "Agente"), and sends everything to **Gemini 2.5 Flash** with a structured evaluation prompt. Gemini is instructed to evaluate only the candidate's turns and to return a JSON response that matches a strict schema.
+  </Step>
+  <Step title="Results are stored">
+    Gemini's response is parsed and upserted into the `InterviewResult` table — one record per interview. If any field is missing from the response, sensible defaults are applied before saving.
+  </Step>
+  <Step title="Feedback page reads the result">
+    The feedback page (`/feedback/[id]`) polls `GET /api/interview-result/[interviewId]`. Once the record exists, the scores and rationale are rendered.
+  </Step>
+</Steps>
+
+## Evaluation criteria
+
+Gemini scores five criteria on a **1–10 integer scale**. Each criterion also has a written rationale and, for scores below 10, a concrete improvement suggestion.
+
+<CardGroup cols={2}>
+  <Card title="Claridad" icon="align-left">
+    Are the candidate's answers comprehensible, well-ordered, and coherent?
+  </Card>
+  <Card title="Profesionalismo" icon="briefcase">
+    Does the candidate use appropriate, respectful, and professional language?
+  </Card>
+  <Card title="Técnica" icon="code">
+    Does the candidate demonstrate technical knowledge relevant to the role — tools, processes, methodologies?
+  </Card>
+  <Card title="Interés" icon="star">
+    Does the candidate show motivation for the role and company? Do they convey enthusiasm?
+  </Card>
+  <Card title="Ejemplos" icon="list-check">
+    Does the candidate provide concrete examples that back up their stated skills and experience?
+  </Card>
+</CardGroup>
+
+### Criterion pass threshold
+
+A criterion is **passed** when its score is **≥ 5 / 10**. Scores of exactly **0** mean the criterion could not be evaluated (too little relevant content in the transcript) — these are shown separately and do not count towards pass/fail totals.
+
+## Overall match score
+
+In addition to the five criteria, Gemini assigns a **`resultadoNota`** — an integer from 1 to 100 — that represents how well the candidate's responses, CV, and the job description align. A written general summary (`resultadoRazon`) accompanies it.
+
+The Gemini prompt uses the following scale:
+
+| Range | Rating |
+|---|---|
+| 1–30 | Very poor fit — significant improvement needed |
+| 31–50 | Poor fit — partial match, room to improve |
+| 51–70 | Passing — good fit, solid answers |
+| 71–90 | Strong fit — very good answers |
+| 91–100 | Excellent — exceptional answers and near-perfect fit |
+
+<Note>
+  If the job description is absent or too vague for a meaningful comparison, Gemini assigns 0% and explains why.
+</Note>
+
+### Score colour thresholds
+
+The progress bar and percentage label on the feedback page are colour-coded:
+
+| Score | Colour |
+|---|---|
+| < 50% | Red |
+| 50–69% | Yellow |
+| ≥ 70% | Green |
+
+## Polling behaviour
+
+The feedback page starts fetching results as soon as it loads. The API returns:
+
+- **`202 Accepted`** while the `InterviewResult` record does not yet exist (Gemini is still processing).
+- **`200 OK`** with the full result once the record is written.
+
+When a `202` is received, the page shows a "Procesando Feedback…" spinner and automatically retries after **3 seconds**. The polling loop cleans up its timer when the component unmounts.
+
+```
+GET /api/interview-result/:interviewId
+  └─ 202 → show spinner, retry in 3 s
+  └─ 200 → render feedback
+  └─ 404 → "Feedback not found"
+  └─ 403 → "Forbidden" (wrong user)
+```
+
+## What the feedback page shows
+
+<Tabs>
+  <Tab title="Summary panel">
+    - Total number of evaluated criteria
+    - Number of criteria passed (score ≥ 5 and score > 0)
+    - Overall match score as a colour-coded progress bar
+    - General interviewer comments (`resultadoRazon`)
+  </Tab>
+  <Tab title="Detailed analysis">
+    One card per criterion showing:
+    - Criterion name
+    - Numeric score out of 10
+    - Pass / fail / not evaluated status
+    - Written rationale and improvement suggestions from Gemini
+  </Tab>
+</Tabs>
+
+### Card background colours
+
+| Condition | Background |
+|---|---|
+| Score = 0 (not evaluated) | Grey |
+| Score ≥ 5 (passed) | Green |
+| Score 1–4 (failed) | Red |
+
+<Warning>
+  A score of 0 does not mean the candidate performed poorly — it means there was not enough relevant content in the transcript for Gemini to evaluate that criterion. Try giving a longer, more detailed interview to ensure all five criteria are scored.
+</Warning>

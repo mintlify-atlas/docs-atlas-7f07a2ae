@@ -1,0 +1,103 @@
+{
+  "projectType": "saas",
+  "projectName": "InterviewLab",
+  "projectDescription": "An AI-powered interview simulation platform that helps students practice job interviews, receive personalized feedback, and allows institutions to track student progress.",
+  "theme": "almond",
+  "primaryColor": "#3b82f6",
+  "lightColor": "#eff6ff",
+  "darkColor": "#1e3a5f",
+  "navigation": {
+    "tabs": [
+      {
+        "tab": "Documentation",
+        "groups": [
+          {
+            "group": "Get Started",
+            "pages": [
+              "introduction",
+              "quickstart",
+              "setup"
+            ]
+          },
+          {
+            "group": "Core Features",
+            "pages": [
+              "features/interview-simulation",
+              "features/ai-feedback",
+              "features/performance-statistics"
+            ]
+          },
+          {
+            "group": "User Guide",
+            "pages": [
+              "guides/student-guide",
+              "guides/profile-management",
+              "guides/understanding-feedback"
+            ]
+          },
+          {
+            "group": "Admin Guide",
+            "pages": [
+              "admin/overview",
+              "admin/institution-management",
+              "admin/student-analytics"
+            ]
+          }
+        ]
+      },
+      {
+        "tab": "Technical Reference",
+        "groups": [
+          {
+            "group": "Architecture",
+            "pages": [
+              "technical/architecture",
+              "technical/database-schema",
+              "technical/integrations"
+            ]
+          },
+          {
+            "group": "API Reference",
+            "pages": [
+              "api/interviews",
+              "api/conversations",
+              "api/users",
+              "api/webhooks"
+            ]
+          },
+          {
+            "group": "Deployment",
+            "pages": [
+              "deployment/environment-setup",
+              "deployment/self-hosting"
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "keyFeatures": [
+    "AI-powered voice interview simulation with a virtual interviewer named Alejandro (ElevenLabs)",
+    "Personalized interview questions generated from uploaded CV (PDF) and job description",
+    "Automated AI feedback and scoring across 5 criteria: clarity, professionalism, technique, interest, and examples (Gemini AI)",
+    "Performance statistics dashboard with charts showing score evolution over time",
+    "Multi-tenant institution support with admin dashboards to track student progress",
+    "Supabase authentication with institution-based email domain validation",
+    "ElevenLabs webhook integration for asynchronous conversation processing"
+  ],
+  "publicApiSurface": [
+    "POST /api/interview — Create a new interview with CV (PDF) and job description",
+    "GET /api/interview — List all interviews",
+    "POST /api/conversation — Register a conversation session for an interview",
+    "POST /api/conversation/webhook — ElevenLabs webhook to process conversation and generate AI feedback",
+    "GET /api/interview-result/[interviewId] — Retrieve AI-generated feedback for an interview",
+    "GET /api/interview-performance-metrics — Get aggregated performance metrics",
+    "GET/POST /api/users — Manage user records",
+    "GET /api/users/[id]/interview — Get interviews for a specific user",
+    "GET/PUT /api/profile — Get or update user profile",
+    "GET /api/institutions — List institutions",
+    "POST /api/admin/validate — Admin authentication",
+    "POST /api/admin/reset-password — Admin password reset",
+    "POST /api/auth — Authentication routes"
+  ]
+}

@@ -1,0 +1,111 @@
+---
+title: "Account setup"
+description: "Registration requirements, what information is collected at sign-up, authentication, and profile management."
+---
+
+This page covers everything related to your InterviewLab account: who can register, what information is required, how authentication works, and how to manage your profile after sign-up.
+
+---
+
+## Registration requirements
+
+InterviewLab is designed for students at registered educational institutions. Access is controlled by **email domain matching**: when you enter your email address at sign-up, the platform checks the domain against the list of approved domains for each institution.
+
+<Warning>
+  You must use your **institutional email address** to register. Personal email addresses (such as Gmail or Outlook) are not accepted unless your institution has registered them as an approved domain.
+</Warning>
+
+If your institutional email domain is not recognised during registration, your institution's administrator needs to add it to the platform before you can create an account.
+
+---
+
+## Information collected at sign-up
+
+When you register, InterviewLab collects the following information:
+
+| Field | Required | Description |
+|---|---|---|
+| Full name | Yes | Your first and last name, stored on your user profile |
+| Email address | Yes | Must match an approved institutional email domain |
+| Password | Yes | Managed by Supabase Auth; never stored in plain text |
+| Date of birth | Yes | Used for anonymised reporting to institutions |
+| Institution | Yes | Derived from your email domain; linked to your account |
+| Career | Yes | Your enrolled programme within the institution |
+| Gender | Yes | Used for anonymised institutional reporting; defaults to "Masculino" if not specified |
+
+Your **institution** and **career** are linked to your account at the data level — each user belongs to exactly one institution and one career. These associations are used to filter your results in your institution's admin dashboard.
+
+<Note>
+  InterviewLab does not collect payment information. The platform uses Supabase Auth for identity management, so your password is handled according to Supabase's security standards.
+</Note>
+
+---
+
+## Authentication
+
+InterviewLab uses **email and password authentication** via Supabase Auth.
+
+### Sign-up flow
+
+1. Submit the registration form with all required fields.
+2. Supabase Auth sends a **confirmation email** to the address you provided.
+3. Click the link in the email to verify your address and activate your account.
+4. Sign in with your email and password.
+
+<Tip>
+  Check your spam or junk folder if the confirmation email does not arrive within a few minutes.
+</Tip>
+
+### Sign-in flow
+
+Navigate to the sign-in page and enter your registered email address and password. On successful authentication, you are redirected to the **Home** page.
+
+### Password reset
+
+If you forget your password:
+
+1. Click **Forgot password** on the sign-in page.
+2. Enter your registered email address and submit the form.
+3. Supabase Auth sends a **password reset email** to that address.
+4. Click the link in the email. It opens a page where you can set a new password.
+5. After resetting, sign in with your new password.
+
+<Note>
+  Password reset links expire after a short period. If the link has expired, repeat the process from the sign-in page to request a new one.
+</Note>
+
+---
+
+## Profile management
+
+After your account is created, you can review and update your profile from the **Profile** section of the app.
+
+### What you can update
+
+- **Full name** — update to reflect a name change or correction.
+- **Gender** — change the value recorded at sign-up.
+
+### What cannot be changed
+
+- **Email address** — tied to your institution domain match and Supabase Auth identity.
+- **Institution** — set at registration based on your email domain.
+- **Career** — set at registration; contact your institution's administrator if you have changed programmes.
+- **Date of birth** — set at registration.
+
+<Note>
+  If you need to update your institution, career, or date of birth due to a data entry error, contact your institution's InterviewLab administrator. Administrators have access to user records through the admin dashboard.
+</Note>
+
+---
+
+## Account and data
+
+Your interview sessions, conversation transcripts, and feedback reports are stored against your user account. Each interview record includes:
+
+- The title you gave the session
+- The job description you entered
+- The extracted text from your uploaded CV
+- The ElevenLabs conversation ID
+- The Gemini AI feedback scores and written rationale
+
+This data is visible to you in your session history and to your institution's administrators in the admin dashboard. It is not shared externally.

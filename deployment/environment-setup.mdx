@@ -1,0 +1,233 @@
+---
+title: "Environment setup"
+description: "Configure the environment variables required to run InterviewLab, and set up each external service."
+---
+
+InterviewLab depends on four external services: a PostgreSQL database managed through Prisma, Supabase for authentication, ElevenLabs for the AI voice interviewer, and Google Gemini for feedback generation. Each service requires one or more environment variables.
+
+Copy `env.template` to `.env.local` at the root of the repository before starting:
+
+```bash
+cp env.template .env.local
+```
+
+Then fill in each variable as described below.
+
+## Environment variables
+
+### `DATABASE_URL`
+
+| | |
+|---|---|
+| **Service** | PostgreSQL (via Prisma) |
+| **Required** | Yes |
+
+The full PostgreSQL connection string used by Prisma to connect to your database.
+
+```bash
+DATABASE_URL="postgresql://USER:PASSWORD@HOST:PORT/DATABASE?schema=public"
+```
+
+If you are using Supabase as your database, you can find this value in your Supabase project under **Settings → Database → Connection string → URI**. Choose the **Transaction pooler** URL for serverless deployments, or the **Direct connection** URL for long-running servers.
+
+<Warning>
+  Do not prefix this variable with `NEXT_PUBLIC_`. It is used server-side only by Prisma and must not be exposed to the browser.
+</Warning>
+
+---
+
+### `NEXT_PUBLIC_SUPABASE_URL`
+
+| | |
+|---|---|
+| **Service** | Supabase |
+| **Required** | Yes |
+
+The URL of your Supabase project. Used by the browser-side Supabase client.
+
+```bash
+NEXT_PUBLIC_SUPABASE_URL="https://your-project-id.supabase.co"
+```
+
+Find this in your Supabase project under **Settings → API → Project URL**.
+
+---
+
+### `NEXT_PUBLIC_SUPABASE_ANON_KEY`
+
+| | |
+|---|---|
+| **Service** | Supabase |
+| **Required** | Yes |
+
+The anonymous (public) API key for your Supabase project. This key is safe to expose in the browser and is used for authentication flows and public reads.
+
+```bash
+NEXT_PUBLIC_SUPABASE_ANON_KEY="eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9..."
+```
+
+Find this in your Supabase project under **Settings → API → Project API keys → `anon` `public`**.
+
+---
+
+### `SUPABASE_KEY`
+
+| | |
+|---|---|
+| **Service** | Supabase |
+| **Required** | Yes |
+
+The service role key for your Supabase project. This key bypasses row-level security and must only be used on the server side.
+
+```bash
+SUPABASE_KEY="eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9..."
+```
+
+Find this in your Supabase project under **Settings → API → Project API keys → `service_role`**.
+
+<Warning>
+  Never expose `SUPABASE_KEY` in client-side code or commit it to version control. It has full access to your database, bypassing all security policies.
+</Warning>
+
+---
+
+### `NEXT_PUBLIC_AGENT_ID`
+
+| | |
+|---|---|
+| **Service** | ElevenLabs |
+| **Required** | Yes |
+
+The ID of the ElevenLabs conversational AI agent that acts as the voice interviewer (Alejandro). This value is used by the browser-side ElevenLabs React SDK to start voice sessions.
+
+```bash
+NEXT_PUBLIC_AGENT_ID="your-elevenlabs-agent-id"
+```
+
+Find this in the [ElevenLabs dashboard](https://elevenlabs.io) under **Conversational AI → Agents → your agent → Agent ID**.
+
+---
+
+### `NEXT_PUBLIC_WEBHOOK_SECRET`
+
+| | |
+|---|---|
+| **Service** | ElevenLabs |
+| **Required** | Yes |
+
+A shared secret used to validate the HMAC signature on webhook payloads sent by ElevenLabs when a conversation ends. This prevents unauthorized requests from triggering feedback generation.
+
+```bash
+NEXT_PUBLIC_WEBHOOK_SECRET="your-webhook-secret"
+```
+
+Set this value in the [ElevenLabs dashboard](https://elevenlabs.io) under **Conversational AI → Agents → your agent → Webhooks → Secret**, and use the same value here.
+
+<Note>
+  Despite the `NEXT_PUBLIC_` prefix, this secret is only read in server-side API route handlers (`/api/webhook`). The prefix is present for technical reasons but the value is not exposed in any client bundle.
+</Note>
+
+---
+
+### `NEXT_PUBLIC_GEMINI_API_KEY`
+
+| | |
+|---|---|
+| **Service** | Google Gemini |
+| **Required** | Yes |
+
+The API key used to call the Google Gemini API (`@google/genai`) for generating structured interview feedback after each session.
+
+```bash
+NEXT_PUBLIC_GEMINI_API_KEY="AIzaSy..."
+```
+
+Generate this key in [Google AI Studio](https://aistudio.google.com/apikey) under **Get API key**.
+
+---
+
+## Service setup guides
+
+<Steps>
+  <Step title="PostgreSQL / Supabase database">
+    1. Create a free project at [supabase.com](https://supabase.com).
+    2. Go to **Settings → Database → Connection string → URI** and copy the connection string.
+    3. Replace `[YOUR-PASSWORD]` in the URI with the database password you set when creating the project.
+    4. Paste the full URI as `DATABASE_URL` in your `.env.local`.
+    5. After setting `DATABASE_URL`, run migrations to create all tables:
+
+    ```bash
+    npm run prisma:migrate
+    ```
+  </Step>
+
+  <Step title="Supabase authentication">
+    1. In the same Supabase project, go to **Settings → API**.
+    2. Copy the **Project URL** and set it as `NEXT_PUBLIC_SUPABASE_URL`.
+    3. Copy the **`anon` `public`** key and set it as `NEXT_PUBLIC_SUPABASE_ANON_KEY`.
+    4. Copy the **`service_role`** key and set it as `SUPABASE_KEY`.
+    5. Under **Authentication → URL Configuration**, add your application URL (e.g. `http://localhost:3000`) to the **Site URL** and **Redirect URLs** lists.
+  </Step>
+
+  <Step title="ElevenLabs agent">
+    1. Create an account at [elevenlabs.io](https://elevenlabs.io) and navigate to **Conversational AI → Agents**.
+    2. Create a new agent. Configure its system prompt to act as a professional interviewer. The application passes the candidate's CV and job description as dynamic variables at session start.
+    3. Copy the **Agent ID** and set it as `NEXT_PUBLIC_AGENT_ID`.
+    4. Under the agent's **Webhooks** settings, add a webhook URL pointing to your deployment:
+        ```
+        https://your-domain.com/api/conversation/webhook
+        ```
+    5. Set a webhook secret, then copy it and set it as `NEXT_PUBLIC_WEBHOOK_SECRET`.
+  </Step>
+
+  <Step title="Google Gemini API key">
+    1. Go to [Google AI Studio](https://aistudio.google.com/apikey) and sign in with a Google account.
+    2. Click **Create API key** and select or create a Google Cloud project.
+    3. Copy the generated key and set it as `NEXT_PUBLIC_GEMINI_API_KEY`.
+
+    <Tip>
+      The free tier of Gemini API is sufficient for development and low-traffic production use. Monitor your quota in the Google Cloud console under **APIs & Services → Quotas**.
+    </Tip>
+  </Step>
+</Steps>
+
+### `API_KEY`
+
+| | |
+|---|---|
+| **Service** | InterviewLab internal |
+| **Required** | Yes (for analytics endpoint) |
+
+A static API key used to authenticate requests to `GET /api/interview-performance-metrics`. Set this to any strong random string. Callers must pass this value in the `x-api-key` request header.
+
+```bash
+API_KEY="your-strong-random-api-key"
+```
+
+<Note>
+  This key protects the raw interview data export endpoint used for institutional analytics and external reporting pipelines. Do not prefix it with `NEXT_PUBLIC_` — it is only read server-side.
+</Note>
+
+---
+
+## Complete `.env.local` example
+
+```bash
+# Prisma database
+DATABASE_URL="postgresql://postgres:password@db.your-project-id.supabase.co:5432/postgres"
+
+# Supabase
+NEXT_PUBLIC_SUPABASE_URL="https://your-project-id.supabase.co"
+NEXT_PUBLIC_SUPABASE_ANON_KEY="eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9..."
+SUPABASE_KEY="eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9..."
+
+# ElevenLabs
+NEXT_PUBLIC_AGENT_ID="your-elevenlabs-agent-id"
+NEXT_PUBLIC_WEBHOOK_SECRET="your-webhook-secret"
+
+# Google Gemini
+NEXT_PUBLIC_GEMINI_API_KEY="AIzaSy..."
+
+# Analytics API key
+API_KEY="your-strong-random-api-key"
+```

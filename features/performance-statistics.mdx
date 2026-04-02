@@ -1,0 +1,100 @@
+---
+title: "Performance statistics"
+description: "How InterviewLab visualises your progress across interviews with bar, area, and line charts."
+---
+
+The **Performance Statistics** section aggregates results from your recent interviews into three interactive charts, letting you track trends and identify areas that need consistent attention.
+
+## Where to find it
+
+The statistics panel lives on your profile/home page as a collapsible section labelled **Estadísticas de Rendimiento**. It is collapsed by default. Click the header to expand it; clicking again collapses it. Chart data is fetched lazily — the API calls only happen the first time you expand the panel.
+
+<Note>
+  Charts are rendered using [Recharts](https://recharts.org/) inside a `ResponsiveContainer`, so they scale to any screen width.
+</Note>
+
+## Data source
+
+Statistics are computed from your **last 10 interviews** that have completed feedback. Interviews whose feedback is still pending (`202` status) are excluded from calculations.
+
+## The five tracked criteria
+
+Every chart uses the same five evaluation dimensions that Gemini AI scores during feedback generation:
+
+| Internal key | Display name |
+|---|---|
+| `tecnica` | Técnica |
+| `interes` | Interés |
+| `claridad` | Claridad |
+| `ejemplos` | Ejemplos |
+| `profesionalismo` | Profesionalismo |
+
+## Chart types
+
+<Tabs>
+  <Tab title="Bar chart — Average score per criterion">
+    **Title:** Puntuación Promedio por Criterio
+
+    Displays one bar per criterion. The height of each bar is the mean score across all fetched interviews for that criterion. The Y-axis runs from 0 to 10.
+
+    This chart is **always shown** when there is at least one interview with evaluated results — it requires only a single data point.
+
+    Use this chart to immediately spot which criteria you consistently underperform or excel at.
+  </Tab>
+  <Tab title="Area chart — Overall score over time">
+    **Title:** Evolución de Puntuación General
+
+    Plots the `resultadoNota` (overall match score, 0–100) for each interview in chronological order, filled with a semi-transparent indigo area. The X-axis shows the interview date; the Y-axis runs from 0 to 100.
+
+    <Note>
+      This chart only appears when you have **more than one** data point — a single interview produces no meaningful trend line.
+    </Note>
+
+    Use this chart to see whether your overall candidacy score is improving over successive practice sessions.
+  </Tab>
+  <Tab title="Line chart — Per-criterion evolution over time">
+    **Title:** Evolución por Criterio
+
+    Plots one line per criterion, each in its own colour, across all interviews in date order. The Y-axis runs from 0 to 10. Lines use `connectNulls` so gaps from unevaluated criteria do not break the series.
+
+    <Note>
+      Like the area chart, this chart only appears when you have **more than one** data point.
+    </Note>
+
+    Colour key:
+
+    | Criterion | Colour |
+    |---|---|
+    | Técnica | Blue (`#3b82f6`) |
+    | Interés | Lime (`#7ccf00`) |
+    | Claridad | Purple (`#a855f7`) |
+    | Ejemplos | Amber (`#FFC107`) |
+    | Profesionalismo | Pink (`#ec4899`) |
+
+    Use this chart to track whether a specific criterion (e.g. Ejemplos) is improving or stagnating across sessions.
+  </Tab>
+</Tabs>
+
+## Empty and loading states
+
+<Accordion title="Loading">
+  While data is being fetched a spinner is shown inside the expanded panel.
+</Accordion>
+
+<Accordion title="No data">
+  If no completed interview results are found, the panel shows: "No hay suficientes datos para mostrar estadísticas. Completa más entrevistas para ver tus estadísticas de rendimiento."
+</Accordion>
+
+<Accordion title="Error">
+  If the API call fails, an error message is shown in red with the reason returned by the server.
+</Accordion>
+
+## Tips for using statistics effectively
+
+<Tip>
+  Complete at least **two interviews** to unlock the time-series charts. After five or more sessions the trend lines become meaningful enough to guide focused practice.
+</Tip>
+
+<Tip>
+  If your **Ejemplos** score is consistently low, focus on using the STAR method (Situación, Tarea, Acción, Resultado) in your next session — it is the framework the AI evaluator looks for when judging example quality.
+</Tip>

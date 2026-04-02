@@ -1,0 +1,82 @@
+---
+title: "Admin overview"
+description: "An introduction to the InterviewLab admin panel — what it is, who uses it, and how to access it."
+---
+
+The InterviewLab admin panel gives institution administrators a dedicated interface to monitor student interview activity and identify areas where students need improvement. It is entirely separate from the student-facing application: admins authenticate through their own login page, and access is scoped to their institution's data.
+
+## What the admin panel is for
+
+Institutions use the admin panel to review how their students are performing across AI-powered mock interviews. After students complete interviews, results are scored across five criteria — Clarity, Professionalism, Technical skill, Interest, and Examples — and those scores are aggregated and visualised for administrators.
+
+The panel is designed to answer questions like:
+
+- Which careers or areas have the lowest average scores?
+- Are students improving over time?
+- How does performance vary across demographics (gender, age)?
+
+## Accessing the admin panel
+
+The admin panel is available at `/admin/login`. This page is distinct from the student login at `/login`.
+
+<Note>
+  If you try to access `/admin/login` while already logged in as a student, the session will be signed out automatically before the admin login flow proceeds.
+</Note>
+
+<Steps>
+  <Step title="Go to the admin login page">
+    Navigate to `/admin/login` in your browser.
+  </Step>
+  <Step title="Enter your institution credentials">
+    Use the email address registered to your institution and the admin password. These credentials correspond to the institution record in the database, not a student account.
+  </Step>
+  <Step title="Get redirected to your dashboard">
+    On successful authentication, you are redirected to `/admin/dashboard/[institution_id]`, where `institution_id` is the unique identifier for your institution.
+  </Step>
+</Steps>
+
+## Admin authentication
+
+Admin authentication uses Supabase Auth via the unified login endpoint (`POST /api/auth/unified-login`). After credentials are verified, the system calls `GET /api/admin/validate` to confirm that the authenticated user's email matches an `Institution` record in the database.
+
+The validation logic (`adminMiddleware`) checks two conditions:
+
+1. The user's email exists in the `institution` table.
+2. The institution's `is_active` flag is `true`.
+
+If either check fails, the session is rejected and the user is not granted access to any admin routes.
+
+<Warning>
+  Admin credentials are tied to the institution's registered email address. If the institution is marked inactive (`is_active: false`), login will be blocked even with the correct password.
+</Warning>
+
+Once authenticated, the institution's `id` is forwarded via the `x-institution-id` request header for use by downstream API routes.
+
+## Admin roles and access levels
+
+InterviewLab uses a single admin role per institution. Each institution has exactly one admin account, identified by the institution's registered email address. There is no multi-user or role-based access control within the admin panel.
+
+As an admin, you can:
+
+- View the performance dashboard for your institution.
+- Review aggregated interview scores broken down by career, area, gender, and age.
+- Reset your admin password via `/admin/reset-password`.
+
+Admins cannot access data belonging to other institutions. The institution ID is resolved from the authenticated session and cannot be overridden.
+
+## Available admin features
+
+<CardGroup cols={2}>
+  <Card title="Institution dashboard" icon="chart-bar" href="/admin/student-analytics">
+    An embedded Looker Studio report showing student interview performance across all careers and areas in your institution.
+  </Card>
+  <Card title="Institution management" icon="building" href="/admin/institution-management">
+    The data model behind institutions — how email domains map to student registration and how careers are organised.
+  </Card>
+  <Card title="Password reset" icon="lock">
+    Admins can update their password from `/admin/reset-password?institution_id=[id]`. Passwords must be at least 6 characters.
+  </Card>
+  <Card title="Performance metrics API" icon="code" href="/admin/student-analytics">
+    A protected endpoint (`GET /api/interview-performance-metrics`) that exports raw interview evaluation data for external analytics tools.
+  </Card>
+</CardGroup>

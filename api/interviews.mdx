@@ -1,0 +1,410 @@
+---
+title: "Interviews API"
+description: "Create and retrieve interview sessions. Requires an active Supabase session."
+---
+
+## POST /api/interview
+
+Creates a new interview by uploading a resume PDF and a job description. The server extracts text from the PDF using `pdf-parse` and persists the interview record linked to the authenticated user.
+
+**Auth:** Supabase session cookie required.
+
+**Content-Type:** `multipart/form-data`
+
+### Request parameters
+
+<ParamField body="file" type="file" required>
+  Resume file. Must be a PDF (`application/pdf`). The server extracts the plain text from the PDF to store as `resume`.
+</ParamField>
+
+<ParamField body="text" type="string" required>
+  Job description text. Must be between 10 and 4500 characters.
+</ParamField>
+
+<ParamField body="title" type="string" required>
+  Interview title. Must be between 3 and 50 characters.
+</ParamField>
+
+### Response fields
+
+<ResponseField name="id" type="string" required>
+  Unique identifier for the newly created interview record.
+</ResponseField>
+
+<ResponseField name="resume" type="string" required>
+  Plain text extracted from the uploaded PDF.
+</ResponseField>
+
+<ResponseField name="jobDescription" type="string" required>
+  The job description text as submitted.
+</ResponseField>
+
+<ResponseField name="title" type="string" required>
+  The interview title as submitted.
+</ResponseField>
+
+### Example
+
+<CodeGroup>
+
+```bash cURL
+curl -X POST https://your-domain.com/api/interview \
+  -H "Cookie: <supabase-session-cookie>" \
+  -F "file=@resume.pdf" \
+  -F "text=We are looking for a backend engineer with 3+ years of Node.js experience." \
+  -F "title=Backend Engineer Interview"
+```
+
+```javascript fetch
+const form = new FormData();
+form.append('file', resumeFile); // File object (PDF)
+form.append('text', 'We are looking for a backend engineer with 3+ years of Node.js experience.');
+form.append('title', 'Backend Engineer Interview');
+
+const response = await fetch('/api/interview', {
+  method: 'POST',
+  body: form,
+  credentials: 'include',
+});
+const data = await response.json();
+```
+
+</CodeGroup>
+
+**200 — Success**
+
+```json
+{
+  "id": "clx1abc23def456",
+  "resume": "John Doe\nSoftware Engineer\n5 years of experience...",
+  "jobDescription": "We are looking for a backend engineer with 3+ years of Node.js experience.",
+  "title": "Backend Engineer Interview"
+}
+```
+
+### Error responses
+
+| Status | Description |
+| ------ | ----------- |
+| `400`  | Missing or invalid fields. `file`, `text`, and `title` are all required. `title` must be 3–50 chars. `text` must be 10–4500 chars. File must be `application/pdf`. |
+| `401`  | No authenticated session, or the session user is not found in the database. |
+| `500`  | Internal server error while processing the form or saving to the database. |
+
+---
+
+## GET /api/interview
+
+Returns all interview records ordered by creation date (newest first). This endpoint does not require authentication and does not filter by user.
+
+<Note>
+  This endpoint returns all interviews across all users. It is intended for internal use. User-scoped interview listing is available at [`GET /api/users/[id]/interview`](/api/users#get-api-users-id-interview).
+</Note>
+
+### Response fields
+
+Returns an array of interview objects.
+
+<ResponseField name="[].id" type="string" required>
+  Unique interview identifier.
+</ResponseField>
+
+<ResponseField name="[].title" type="string" required>
+  Interview title.
+</ResponseField>
+
+<ResponseField name="[].resume" type="string" required>
+  Plain text extracted from the uploaded resume PDF.
+</ResponseField>
+
+<ResponseField name="[].job_description" type="string" required>
+  Job description provided at creation.
+</ResponseField>
+
+<ResponseField name="[].user_id" type="string" required>
+  ID of the user who created the interview.
+</ResponseField>
+
+<ResponseField name="[].created_at" type="string" required>
+  ISO 8601 timestamp of when the interview was created.
+</ResponseField>
+
+### Example
+
+```bash cURL
+curl https://your-domain.com/api/interview
+```
+
+**200 — Success**
+
+```json
+[
+  {
+    "id": "clx1abc23def456",
+    "title": "Backend Engineer Interview",
+    "resume": "John Doe\nSoftware Engineer...",
+    "job_description": "We are looking for a backend engineer...",
+    "user_id": "usr_789",
+    "created_at": "2024-11-01T14:32:00.000Z"
+  }
+]
+```
+
+### Error responses
+
+| Status | Description |
+| ------ | ----------- |
+| `500`  | Failed to query the database. |
+
+---
+
+## GET /api/interview-result/[interviewId]
+
+Returns the AI-generated feedback result for a specific interview. Results are produced asynchronously by the ElevenLabs webhook pipeline — if the interview has not yet been processed, the endpoint returns `202`.
+
+**Auth:** Supabase session cookie required. The authenticated user must own the interview.
+
+### Path parameters
+
+<ParamField path="interviewId" type="string" required>
+  The ID of the interview to retrieve feedback for.
+</ParamField>
+
+### Response fields
+
+<ResponseField name="id" type="string" required>
+  Unique identifier for the interview result record.
+</ResponseField>
+
+<ResponseField name="interview_id" type="string" required>
+  The interview this result belongs to.
+</ResponseField>
+
+<ResponseField name="claridadNota" type="number">
+  Score (0–10) for the Clarity criterion.
+</ResponseField>
+
+<ResponseField name="claridadRazon" type="string">
+  Gemini's reasoning for the Clarity score.
+</ResponseField>
+
+<ResponseField name="profesionalismoNota" type="number">
+  Score (0–10) for the Professionalism criterion.
+</ResponseField>
+
+<ResponseField name="profesionalismoRazon" type="string">
+  Gemini's reasoning for the Professionalism score.
+</ResponseField>
+
+<ResponseField name="tecnicaNota" type="number">
+  Score (0–10) for the Technical Knowledge criterion.
+</ResponseField>
+
+<ResponseField name="tecnicaRazon" type="string">
+  Gemini's reasoning for the Technical score.
+</ResponseField>
+
+<ResponseField name="interesNota" type="number">
+  Score (0–10) for the Interest/Motivation criterion.
+</ResponseField>
+
+<ResponseField name="interesRazon" type="string">
+  Gemini's reasoning for the Interest score.
+</ResponseField>
+
+<ResponseField name="ejemplosNota" type="number">
+  Score (0–10) for the Concrete Examples criterion.
+</ResponseField>
+
+<ResponseField name="ejemplosRazon" type="string">
+  Gemini's reasoning for the Examples score.
+</ResponseField>
+
+<ResponseField name="resultadoNota" type="number">
+  Overall match percentage (1–100) representing how well the candidate fits the role.
+</ResponseField>
+
+<ResponseField name="resultadoRazon" type="string">
+  Gemini's overall assessment summary.
+</ResponseField>
+
+<ResponseField name="createdAt" type="string">
+  ISO 8601 timestamp of when the result record was created.
+</ResponseField>
+
+<ResponseField name="updatedAt" type="string">
+  ISO 8601 timestamp of the last update to the result record.
+</ResponseField>
+
+### Example
+
+```bash cURL
+curl https://your-domain.com/api/interview-result/clx1abc23def456 \
+  -H "Cookie: <supabase-session-cookie>"
+```
+
+**200 — Success**
+
+```json
+{
+  "id": "res_001",
+  "interview_id": "clx1abc23def456",
+  "claridadNota": 8,
+  "claridadRazon": "The candidate expressed ideas clearly and in a structured way.",
+  "profesionalismoNota": 9,
+  "profesionalismoRazon": "Consistently professional tone throughout.",
+  "tecnicaNota": 7,
+  "tecnicaRazon": "Demonstrated solid Node.js knowledge but lacked depth on system design.",
+  "interesNota": 8,
+  "interesRazon": "Showed genuine enthusiasm for the role.",
+  "ejemplosNota": 6,
+  "ejemplosRazon": "Provided some examples but did not use STAR format consistently.",
+  "resultadoNota": 74,
+  "resultadoRazon": "Strong candidate with good fundamentals. Technical depth needs improvement.",
+  "createdAt": "2024-11-01T15:00:00.000Z",
+  "updatedAt": "2024-11-01T15:00:00.000Z"
+}
+```
+
+**202 — Pending**
+
+```json
+{
+  "status": "pending",
+  "message": "Feedback aún no está listo."
+}
+```
+
+### Error responses
+
+| Status | Description |
+| ------ | ----------- |
+| `400`  | `interviewId` path parameter is missing. |
+| `401`  | No authenticated session or user not found in the database. |
+| `403`  | The authenticated user does not own this interview result. |
+| `404`  | The interview associated with the result does not exist. |
+| `500`  | Internal server error. |
+
+---
+
+## GET /api/interview-performance-metrics
+
+Returns aggregated interview evaluation data for all users. Designed for institutional analytics and external data pipelines.
+
+**Auth:** `x-api-key` header required.
+
+<Warning>
+  This endpoint is protected by a static API key (`API_KEY` environment variable), not by user session. Do not expose this endpoint to the browser without a secure proxy.
+</Warning>
+
+### Request headers
+
+<ParamField header="x-api-key" type="string" required>
+  Static API key matching the `API_KEY` environment variable on the server.
+</ParamField>
+
+### Response fields
+
+Returns an array of interview evaluation objects.
+
+<ResponseField name="[].interview_id" type="string" required>
+  Unique identifier of the evaluated interview.
+</ResponseField>
+
+<ResponseField name="[].user_id" type="string" required>
+  ID of the candidate.
+</ResponseField>
+
+<ResponseField name="[].email" type="string" required>
+  Email address of the candidate.
+</ResponseField>
+
+<ResponseField name="[].institution_id" type="number" required>
+  Institution the candidate belongs to.
+</ResponseField>
+
+<ResponseField name="[].career_id" type="number" required>
+  Career/program ID of the candidate.
+</ResponseField>
+
+<ResponseField name="[].career_name" type="string" required>
+  Career/program name.
+</ResponseField>
+
+<ResponseField name="[].area_id" type="number" required>
+  Area ID associated with the career.
+</ResponseField>
+
+<ResponseField name="[].area_name" type="string" required>
+  Area name associated with the career.
+</ResponseField>
+
+<ResponseField name="[].gender" type="string" required>
+  Candidate's gender.
+</ResponseField>
+
+<ResponseField name="[].age" type="number" required>
+  Candidate's age calculated from their birthday at extraction time.
+</ResponseField>
+
+<ResponseField name="[].interview_date" type="string" required>
+  ISO 8601 timestamp of when the interview was created.
+</ResponseField>
+
+<ResponseField name="[].extracted_at" type="string" required>
+  ISO 8601 timestamp of when this record was extracted.
+</ResponseField>
+
+<ResponseField name="[].criteriaResults" type="object[]" required>
+  Array of criterion scores for this interview.
+
+  <Expandable title="criteriaResults properties">
+    <ResponseField name="name" type="string" required>
+      Criterion display name. One of: `Claridad`, `Profesionalismo`, `Técnica`, `Interés`, `Ejemplos`.
+    </ResponseField>
+    <ResponseField name="score" type="number" required>
+      Score from 0 to 10 for this criterion.
+    </ResponseField>
+  </Expandable>
+</ResponseField>
+
+### Example
+
+```bash cURL
+curl https://your-domain.com/api/interview-performance-metrics \
+  -H "x-api-key: your-api-key"
+```
+
+**200 — Success**
+
+```json
+[
+  {
+    "interview_id": "clx1abc23def456",
+    "user_id": "usr_789",
+    "email": "candidate@university.edu",
+    "institution_id": 1,
+    "career_id": 3,
+    "career_name": "Computer Engineering",
+    "area_id": 2,
+    "area_name": "Technology",
+    "gender": "M",
+    "age": 22,
+    "interview_date": "2024-11-01T14:32:00.000Z",
+    "extracted_at": "2024-11-01T15:05:00.000Z",
+    "criteriaResults": [
+      { "name": "Claridad", "score": 8 },
+      { "name": "Profesionalismo", "score": 9 },
+      { "name": "Técnica", "score": 7 },
+      { "name": "Interés", "score": 8 },
+      { "name": "Ejemplos", "score": 6 }
+    ]
+  }
+]
+```
+
+### Error responses
+
+| Status | Description |
+| ------ | ----------- |
+| `401`  | Missing or invalid `x-api-key` header. |
+| `500`  | Failed to query the database. |

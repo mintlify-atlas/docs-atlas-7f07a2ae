@@ -1,0 +1,97 @@
+---
+title: "Interview simulation"
+description: "How InterviewLab's AI voice interviewer works — from form submission to the live conversation with Alejandro."
+---
+
+InterviewLab runs a real-time voice interview powered by an ElevenLabs conversational AI agent named **Alejandro**. Alejandro acts as a professional, friendly job interviewer who tailors every session to the candidate's CV and the specific job description they submit.
+
+## The two-step process
+
+<Steps>
+  <Step title="Submit your CV and job description">
+    Before the interview begins, you fill out a preparation form with three required fields:
+
+    - **CV** — a PDF file. The text is extracted server-side using `pdf-parse` and passed directly to the agent's prompt.
+    - **Job title** — a short label for the position (3–50 characters), used to identify the interview in your history.
+    - **Job description** — the full text of the role you are applying for (10–4,500 characters). Pasting directly from a job board (LinkedIn, company website, etc.) gives the best results.
+
+    On submission, the API creates an interview record in the database and returns the extracted resume text and a new `interviewId`. The page then transitions to the conversation view.
+
+    <Tip>
+      Copy and paste the full job description from the original posting. The more detail you provide, the more targeted Alejandro's questions will be.
+    </Tip>
+  </Step>
+
+  <Step title="Complete the voice interview">
+    Once the form is submitted you land on the conversation screen. Press **Iniciar entrevista** to start the session. The browser requests microphone access, then opens a real-time audio session with the ElevenLabs agent. A conversation ID is saved to the database immediately so the webhook can later associate the transcript with your interview.
+
+    When you are done, press **Detener entrevista** to end the session. The **Ver feedback** button becomes active only after the conversation has fully disconnected.
+  </Step>
+</Steps>
+
+## What Alejandro evaluates
+
+The interview is designed to surface evidence for five criteria, which are also what Gemini AI scores after the session ends:
+
+<CardGroup cols={2}>
+  <Card title="Interés" icon="star">
+    Your enthusiasm and motivation for the role. Alejandro listens for whether you convey genuine interest in the position and the company.
+  </Card>
+  <Card title="Claridad" icon="align-left">
+    How easy it is to follow your answers. Clear, organised, coherent responses score higher.
+  </Card>
+  <Card title="Profesionalismo" icon="briefcase">
+    Your language register, tone, and conduct throughout the conversation.
+  </Card>
+  <Card title="Técnica" icon="code">
+    Demonstrated knowledge of tools, processes, and methodologies relevant to the role — informed by both your CV and the job description.
+  </Card>
+  <Card title="Ejemplos" icon="list-check">
+    The quality and relevance of concrete examples you give to support your claims.
+  </Card>
+</CardGroup>
+
+## Conversation states
+
+The UI reflects the live state of the session at all times:
+
+| State | What you see |
+|---|---|
+| Not started | Idle microphone icon, "La entrevista aún no ha comenzado" |
+| Alejandro speaking | Green pulsing avatar, animated bounce indicator, "Alejandro está hablando" |
+| Listening for your answer | Blue avatar, "Alejandro está escuchando", hint to speak clearly |
+| Finished | Header changes to "Entrevista finalizada", **Ver feedback** button activates |
+
+## Microphone permissions
+
+The browser's `getUserMedia` API is called when you click **Iniciar entrevista**. If permission is denied or the microphone is unavailable, the session will not start and an alert is shown. Make sure your browser has granted microphone access to the InterviewLab origin before starting.
+
+<Warning>
+  Refusing microphone access prevents the interview from starting. Check your browser's site permissions and reload the page if you accidentally denied access.
+</Warning>
+
+## Tips shown during the interview
+
+While a session is active, the UI displays three coaching tips:
+
+- Speak clearly and at a moderate pace.
+- Wait for Alejandro to finish speaking before you respond.
+- Provide concrete examples from your experience.
+
+The sidebar on the interview page offers additional guidance:
+
+<Accordion title="Full list of success tips">
+  - Structure your answers using the **STAR method** (Situación, Tarea, Acción, Resultado).
+  - Be specific and give concrete examples from your experience.
+  - Maintain a professional and enthusiastic tone.
+  - Speak clearly and at an appropriate pace.
+  - Do not hesitate to ask for clarification if you do not understand a question.
+</Accordion>
+
+## After the interview ends
+
+When the session disconnects, ElevenLabs sends a webhook to `/api/conversation/webhook` containing the full transcript and conversation metadata. The webhook handler passes the transcript, CV, and job description to **Gemini AI** (`gemini-2.5-flash`) to generate structured feedback. See [AI feedback](/features/ai-feedback) for the full details on what is scored and how results are displayed.
+
+<Note>
+  Feedback generation happens asynchronously. If you navigate to the feedback page immediately after finishing, you may see a "Processing" state for a few seconds while Gemini analyses the transcript.
+</Note>

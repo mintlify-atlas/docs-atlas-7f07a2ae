@@ -1,0 +1,94 @@
+---
+title: "Profile management"
+description: "How to view your InterviewLab profile, what information it contains, and which fields can be changed after registration."
+---
+
+Your InterviewLab profile stores the personal and academic information associated with your account. You can access it at any time by navigating to `/perfil`.
+
+## What is in your profile
+
+The profile page displays a personal information card at the top, followed by your performance statistics and interview history.
+
+The card contains the following fields:
+
+| Field | Description |
+|---|---|
+| **Name** | Your full name as entered during registration. |
+| **Email** | The email address used to create your account. |
+| **Gender** | Your selected gender: Masculino, Femenino, or Ninguno. |
+| **Birthday** | Your date of birth, shown in full date format (e.g., 15 de marzo de 1999). |
+| **Institution** | The educational institution you selected at registration. |
+| **Career** | The academic program or degree you are enrolled in. |
+
+Your name and email are shown prominently below your avatar at the top of the card. The remaining four fields are displayed in a two-column grid underneath.
+
+---
+
+## How to view your profile
+
+<Steps>
+  <Step title="Log in to InterviewLab">
+    Sign in with your registered email address and password.
+  </Step>
+  <Step title="Navigate to your profile">
+    Go to `/perfil` using the navigation menu. The page loads your personal information automatically from your account.
+  </Step>
+  <Step title="Review your details">
+    Your name, email, gender, birthday, institution, and career are displayed in the personal information card at the top of the page.
+  </Step>
+</Steps>
+
+---
+
+## Fields set at registration
+
+All profile fields are collected during the registration process at `/register`. The registration form asks for:
+
+- **Full name** — your first and last name.
+- **Email address** — used for login; must be unique across all accounts.
+- **Password** — minimum 5 characters; must be confirmed before submission.
+- **Date of birth** — you must be at least 16 years old to register.
+- **Institution** — selected from a list of institutions configured by administrators.
+- **Career** — selected from the list of programs linked to your chosen institution.
+- **Gender** — selected from Masculino, Femenino, or Ninguno.
+
+<Note>
+The career dropdown only becomes available after you select an institution. The available career options change depending on which institution you choose.
+</Note>
+
+---
+
+## Institution and career fields
+
+Institution and career are not free-text fields. They are linked to data managed by InterviewLab administrators.
+
+**Institutions** are listed in the registration form and reflect the educational organizations that have been configured in the platform. Each institution may have one or more associated careers.
+
+**Careers** are filtered by institution. When you select an institution during registration, only the academic programs associated with that institution appear in the career dropdown. This ensures that your career assignment is always valid for your school.
+
+<Warning>
+If your institution or career is not listed during registration, contact your institution's administrator. New institutions and careers can only be added by platform administrators.
+</Warning>
+
+On the profile page, the institution and career are displayed by name (for example, "Universidad de Santiago" and "Ingeniería Informática") rather than by their internal identifiers.
+
+---
+
+## Email domain restrictions
+
+Some institutions restrict registration to email addresses from a specific domain. If you try to register with an email address whose domain does not match the allowed domain for your selected institution, registration will be rejected with a domain error.
+
+Use the email address provided by your institution if this error occurs.
+
+---
+
+## Related pages
+
+<CardGroup cols={2}>
+  <Card title="Student guide" icon="graduation-cap" href="/guides/student-guide">
+    A full walkthrough of using InterviewLab, from the dashboard to tracking your progress.
+  </Card>
+  <Card title="Understanding your feedback" icon="chart-bar" href="/guides/understanding-feedback">
+    Learn how your interview responses are evaluated across five criteria.
+  </Card>
+</CardGroup>

@@ -1,0 +1,168 @@
+---
+title: "Understanding your feedback"
+description: "A detailed guide to reading your InterviewLab evaluation results — what the five criteria measure, how scores work, and how to turn feedback into improvement."
+---
+
+After each interview simulation, InterviewLab's AI analyzes your conversation and produces a structured evaluation. This guide explains exactly what each part of your feedback means and how to use it.
+
+---
+
+## How feedback is generated
+
+When a conversation with Alejandro ends, your responses are sent for analysis alongside your CV and the job description you provided. The evaluation is usually ready within a few seconds. While it processes, the feedback page at `/feedback/[id]` polls automatically — you will see a "Procesando Feedback" message until the results are ready.
+
+If no feedback appears after an extended wait, returning to `/perfil` and opening the session from your history will reload the request.
+
+---
+
+## The general summary
+
+At the top of the feedback page, the **Resumen General** section shows two numbers at a glance:
+
+- **Criterios Evaluados** — the total number of criteria that were scored (out of a possible 5).
+- **Criterios Superados** — the number of criteria on which you scored 5 or higher (the passing threshold).
+
+Below these numbers is the overall match percentage, displayed as a progress bar and a percentage value.
+
+### Overall match percentage
+
+The **Puntuación General de Coincidencia** is a 0–100 percentage that reflects how well your responses aligned with your CV and the target job description. It measures your overall fit as a candidate for the specific role you practiced for.
+
+The color of the bar and score value signals your result at a glance:
+
+| Color | Range | Meaning |
+|---|---|---|
+| Red | Below 50% | Significant gaps between your responses and the role requirements. |
+| Yellow | 50%–69% | Partial alignment — some strengths but clear areas to develop. |
+| Green | 70% and above | Strong alignment with the role. |
+
+Below the bar, the **Comentarios Generales del Entrevistador** section provides a narrative summary of your performance from Alejandro's perspective.
+
+---
+
+## The five evaluation criteria
+
+After the summary, the **Análisis Detallado** section shows one card per evaluated criterion. Each card shows the criterion name, a score out of 10, a pass/fail status, and written feedback explaining the score.
+
+### Claridad (Clarity)
+
+Claridad measures how easy it is to understand your answers. An evaluator considers whether your responses are:
+
+- Expressed in comprehensible language, free of confusing or contradictory statements.
+- Logically ordered, with a clear beginning, development, and conclusion.
+- Internally coherent — ideas connect to each other in a sensible way.
+
+A low Claridad score typically means answers jumped between topics, used unclear phrasing, or left the interviewer uncertain about what you actually meant.
+
+### Profesionalismo (Professionalism)
+
+Profesionalismo evaluates the tone and register of your language. It covers:
+
+- Using language appropriate for a professional setting — not overly casual or informal.
+- Treating the interviewer with respect throughout the conversation.
+- Maintaining a professional demeanor even when answering difficult or unexpected questions.
+
+This criterion does not assess the content of what you said, only *how* you said it. Even a strong technical answer can score low here if delivered with slang or an inappropriate tone.
+
+### Técnica (Technique)
+
+Técnica assesses the relevance and depth of technical knowledge in your responses. This includes:
+
+- Demonstrating knowledge of the tools, technologies, and platforms relevant to the role.
+- Describing relevant processes, methods, and best practices from the field.
+- Showing awareness of industry-standard methodologies when structuring your answers.
+
+This criterion is weighted against the specific job description you provided. A "Frontend Developer" interview will evaluate your knowledge of frontend tools; a "Data Analyst" interview will look for analytics skills.
+
+### Interés (Interest)
+
+Interés measures the motivation and enthusiasm you project for the role. Evaluators look for:
+
+- Expressed genuine interest in the position and the company.
+- Enthusiasm when discussing tasks and responsibilities associated with the role.
+- Energy and engagement throughout the conversation, not just in direct questions about motivation.
+
+A flat, detached delivery can result in a low Interés score even if your content is technically strong. Interviewers use this criterion to gauge whether you actually want the job.
+
+### Ejemplos (Examples)
+
+Ejemplos evaluates the quality and relevance of concrete examples you provide to support your claims. Strong performance on this criterion means:
+
+- Backing every significant skill or experience claim with a real, specific example.
+- Examples are drawn from relevant situations — previous roles, academic projects, volunteer work, or similar.
+- Examples are detailed enough to be credible and easy to follow.
+
+Vague statements like "I have experience with databases" without an accompanying story score low here. Specific stories — what project, what problem, what you did, what resulted — score high.
+
+<Tip>
+Use the **STAR method** to structure examples: **Situation** (set the context), **Task** (explain your responsibility), **Action** (describe what you did), **Result** (share the outcome). This structure directly addresses what the Ejemplos criterion rewards.
+</Tip>
+
+---
+
+## Scoring scale
+
+Each criterion is scored on a **1 to 10** scale, with one special value:
+
+| Score | Meaning |
+|---|---|
+| 0 | Not evaluated — the AI did not have enough data from your responses to score this criterion. |
+| 1–4 | Below the passing threshold. The written feedback will explain what was missing. |
+| 5–10 | Passing. A score of 5 is the minimum needed to pass a criterion. |
+
+A score of **0** does not mean you performed badly. It means Alejandro did not ask questions related to that criterion, or your responses did not give the AI enough material to evaluate it. This can happen in shorter conversations or when a particular area simply did not come up.
+
+Criteria with a score of 0 show a grey "No Evaluado" status on their card and are excluded from the count of passed criteria.
+
+---
+
+## Reading the criterion cards
+
+Each criterion card uses color and an icon to communicate status immediately:
+
+- **Green card with a checkmark** — Score is 5 or above. The criterion is passed.
+- **Red card with an X** — Score is 1–4. The criterion did not reach the passing threshold.
+- **Grey card with an info icon** — Score is 0. The criterion was not evaluated.
+
+The written feedback below the score is the most actionable part of the card. It explains *why* the score was assigned and, in most cases, describes what a stronger answer would have looked like.
+
+---
+
+## Acting on your feedback
+
+<AccordionGroup>
+  <Accordion title="How to improve a low Claridad score">
+    Practice structuring answers before speaking. Use a simple three-part format: state your main point first, explain it, then summarize. Recording yourself and listening back is an effective way to identify where your answers lose coherence.
+  </Accordion>
+  <Accordion title="How to improve a low Profesionalismo score">
+    Review the specific feedback text to identify the phrases or moments flagged. Before your next session, make a list of informal expressions you tend to use and find professional substitutes. Treat the simulation exactly as you would a real interview.
+  </Accordion>
+  <Accordion title="How to improve a low Técnica score">
+    Cross-reference the job description with your answers. Identify any required tools or methodologies you did not mention. For your next session with the same role, prepare two or three sentences for each major technical requirement in the posting.
+  </Accordion>
+  <Accordion title="How to improve a low Interés score">
+    Research the company and role before your next simulation. Preparing specific reasons why this role appeals to you — tied to the job description — gives Alejandro concrete material to recognize as genuine interest. Express enthusiasm when discussing day-to-day tasks, not just in response to a direct motivation question.
+  </Accordion>
+  <Accordion title="How to improve a low Ejemplos score">
+    Before your next session, write out 4–5 STAR stories from your experience that are relevant to the job. Practice delivering each one in under two minutes. During the interview, treat every claim about your skills as an opportunity to attach a story.
+  </Accordion>
+</AccordionGroup>
+
+---
+
+## Tracking improvement over time
+
+Your performance statistics on the `/perfil` page show your average score per criterion across all completed sessions, as well as how your overall match percentage has changed over time. Use these charts alongside individual feedback cards to identify patterns — a criterion that is consistently below passing across multiple sessions is the highest priority area to focus on.
+
+---
+
+## Related pages
+
+<CardGroup cols={2}>
+  <Card title="Student guide" icon="graduation-cap" href="/guides/student-guide">
+    Learn how to start an interview, navigate your history, and use the statistics section.
+  </Card>
+  <Card title="Profile management" icon="user" href="/guides/profile-management">
+    View and understand your account information.
+  </Card>
+</CardGroup>

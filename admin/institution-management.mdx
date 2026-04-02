@@ -1,0 +1,152 @@
+---
+title: "Institution management"
+description: "The Institution data model, email domain matching, career organisation, and how data flows from institutions to students."
+---
+
+Institutions are the top-level organisational unit in InterviewLab. Every student belongs to an institution, and every career belongs to an institution. Admin access is also gated by institution membership.
+
+## The Institution data model
+
+The `Institution` model is defined in the Prisma schema as follows:
+
+```prisma schema.prisma
+model Institution {
+  id            BigInt                   @id @default(autoincrement())
+  name          String
+  email         String
+  phone         String
+  is_active     Boolean
+  created_at    DateTime                 @default(now())
+  careers       Career[]
+  email_domains InstitutionEmailDomain[]
+  users         User[]
+
+  @@index([email])
+  @@map("institution")
+}
+```
+
+| Field        | Type      | Description                                                                                   |
+| ------------ | --------- | --------------------------------------------------------------------------------------------- |
+| `id`         | `BigInt`  | Auto-incrementing primary key. Used in API paths and the admin dashboard URL.                 |
+| `name`       | `String`  | Display name of the institution (e.g. "Universidad Nacional").                                |
+| `email`      | `String`  | The institution's admin email address. This is the credential used to log in to the admin panel. |
+| `phone`      | `String`  | Contact phone number for the institution.                                                     |
+| `is_active`  | `Boolean` | Controls whether the institution is operational. Inactive institutions block admin login and are excluded from public API responses. |
+| `created_at` | `DateTime`| Timestamp set automatically when the record is created.                                       |
+
+## How email domain matching works
+
+When a new student registers, their email address is matched against the `InstitutionEmailDomain` table to determine which institution they belong to.
+
+```prisma schema.prisma
+model InstitutionEmailDomain {
+  id             BigInt      @id @default(autoincrement())
+  institution_id BigInt
+  email_domain   String
+  institution    Institution @relation(fields: [institution_id], references: [id])
+
+  @@unique([institution_id, email_domain])
+  @@map("institution_email_domains")
+}
+```
+
+Each row in `institution_email_domains` associates a domain string (e.g. `universidad.edu`) with an institution. The combination of `institution_id` and `email_domain` is unique, so a domain can only map to one institution.
+
+<Note>
+  A student registering with `student@universidad.edu` would be assigned to the institution that owns the `universidad.edu` domain. If no matching domain is found, registration is rejected or defaults to manual assignment depending on your configuration.
+</Note>
+
+## Careers and Areas
+
+Each institution has one or more **Careers**, and each Career belongs to an **Area**. Areas are shared across all institutions and represent broad academic or professional categories (e.g. "Technology", "Health Sciences").
+
+```prisma schema.prisma
+model Career {
+  id             BigInt      @id @default(autoincrement())
+  area_id        BigInt
+  institution_id BigInt
+  name           String
+  area           Area        @relation(fields: [area_id], references: [id])
+  institution    Institution @relation(fields: [institution_id], references: [id])
+  users          User[]
+}
+
+model Area {
+  id      BigInt   @id @default(autoincrement())
+  name    String
+  careers Career[]
+}
+```
+
+You can retrieve all careers for a given institution using the careers endpoint:
+
+```http
+GET /api/institutions/{id}/careers
+```
+
+**Example response:**
+
+```json
+{
+  "careers": [
+    {
+      "id": "1",
+      "name": "Ingeniería Informática"
+    },
+    {
+      "id": "2",
+      "name": "Ingeniería Civil"
+    }
+  ]
+}
+```
+
+<Note>
+  This endpoint returns careers only for active institutions. A `404` is returned if the institution does not exist or is inactive.
+</Note>
+
+## Managing institution status
+
+The `is_active` field controls two things:
+
+1. **Admin login access** — the `adminMiddleware` rejects authentication for inactive institutions with a `403` response and the message `"La institución no tiene una suscripción activa"`.
+2. **Public institution listing** — `GET /api/institutions` only returns institutions where `is_active` is `true`. This list is used during student registration to populate the institution selector.
+
+<Warning>
+  Setting `is_active` to `false` immediately prevents the institution's admin from logging in and hides the institution from the student registration form. Existing student data is preserved in the database.
+</Warning>
+
+To reactivate an institution, set `is_active` back to `true` in the database. There is no UI in the admin panel for this operation — it must be done directly at the database level or via a database migration.
+
+## Data relationships
+
+The following hierarchy describes how data is structured in InterviewLab:
+
+```
+Institution
+├── email_domains[]         ← controls which students can register
+├── careers[]
+│   ├── Career (area_id → Area)
+│   └── users[]             ← students enrolled in this career
+│       └── User
+│           └── interviews[]
+│               └── Interview
+│                   └── InterviewResult
+└── admin email             ← authenticates the admin user
+```
+
+<AccordionGroup>
+  <Accordion title="Institution → Careers">
+    An institution owns its careers. Each `Career` row has an `institution_id` foreign key. Careers are not shared between institutions.
+  </Accordion>
+  <Accordion title="Career → Area">
+    Each career is classified under an `Area`. Areas are global and not institution-scoped. For example, "Ingeniería Informática" might belong to the "Tecnología" area regardless of which institution offers it.
+  </Accordion>
+  <Accordion title="Career → Users">
+    Students are enrolled in exactly one career at registration time. The `User.career_id` foreign key sets this relationship. Career and institution are both required fields on every user record.
+  </Accordion>
+  <Accordion title="User → Interviews → Results">
+    Each student can have multiple interviews. Each interview can have at most one `InterviewResult`. Results store numeric scores for all five evaluation criteria plus an overall score.
+  </Accordion>
+</AccordionGroup>

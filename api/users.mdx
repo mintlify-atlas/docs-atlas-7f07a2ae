@@ -1,0 +1,463 @@
+---
+title: "Users & Profile API"
+description: "Manage user accounts, retrieve user interviews, and read or update the authenticated user's profile."
+---
+
+## GET /api/users
+
+Returns all user records in the database. No authentication is required.
+
+### Response fields
+
+Returns an array of user objects as stored in the database.
+
+### Example
+
+```bash cURL
+curl https://your-domain.com/api/users
+```
+
+**200 — Success**
+
+```json
+[
+  {
+    "id": "usr_789",
+    "name": "Jane Doe",
+    "email": "jane@university.edu",
+    "gender": "F",
+    "birthday": "2002-04-15T00:00:00.000Z",
+    "authId": "supabase-auth-uuid",
+    "institution_id": "1",
+    "career_id": "3"
+  }
+]
+```
+
+### Error responses
+
+| Status | Description |
+| ------ | ----------- |
+| `500`  | Failed to query the database. |
+
+---
+
+## POST /api/users
+
+Creates a new user. This endpoint registers the user in both Supabase Auth and the application database.
+
+### Request body
+
+<ParamField body="email" type="string" required>
+  User's email address. Must use a domain permitted by the institution. Duplicate emails return `409`.
+</ParamField>
+
+<ParamField body="password" type="string" required>
+  User's password for Supabase Auth.
+</ParamField>
+
+<ParamField body="name" type="string" required>
+  User's full name.
+</ParamField>
+
+<ParamField body="birthday" type="string" required>
+  User's date of birth in ISO 8601 format (e.g. `"2002-04-15"`).
+</ParamField>
+
+<ParamField body="gender" type="string" required>
+  User's gender (e.g. `"M"`, `"F"`, `"Other"`).
+</ParamField>
+
+<ParamField body="institution_id" type="number" required>
+  ID of the institution the user belongs to.
+</ParamField>
+
+<ParamField body="career_id" type="number" required>
+  ID of the career/program the user is enrolled in.
+</ParamField>
+
+### Response fields
+
+<ResponseField name="user" type="object" required>
+  The created user object.
+
+  <Expandable title="user properties">
+    <ResponseField name="id" type="string" required>
+      User ID (UUID string).
+    </ResponseField>
+    <ResponseField name="name" type="string" required>
+      User's full name.
+    </ResponseField>
+    <ResponseField name="email" type="string" required>
+      User's email address.
+    </ResponseField>
+    <ResponseField name="gender" type="string" required>
+      User's gender.
+    </ResponseField>
+    <ResponseField name="birthday" type="string" required>
+      User's date of birth.
+    </ResponseField>
+    <ResponseField name="institution_id" type="string" required>
+      Institution ID (serialized to string).
+    </ResponseField>
+    <ResponseField name="career_id" type="string" required>
+      Career ID (serialized to string).
+    </ResponseField>
+  </Expandable>
+</ResponseField>
+
+### Example
+
+<CodeGroup>
+
+```bash cURL
+curl -X POST https://your-domain.com/api/users \
+  -H "Content-Type: application/json" \
+  -d '{
+    "email": "jane@university.edu",
+    "password": "securepassword",
+    "name": "Jane Doe",
+    "birthday": "2002-04-15",
+    "gender": "F",
+    "institution_id": 1,
+    "career_id": 3
+  }'
+```
+
+```javascript fetch
+const response = await fetch('/api/users', {
+  method: 'POST',
+  headers: { 'Content-Type': 'application/json' },
+  body: JSON.stringify({
+    email: 'jane@university.edu',
+    password: 'securepassword',
+    name: 'Jane Doe',
+    birthday: '2002-04-15',
+    gender: 'F',
+    institution_id: 1,
+    career_id: 3,
+  }),
+});
+const data = await response.json();
+```
+
+</CodeGroup>
+
+**201 — Created**
+
+```json
+{
+  "user": {
+    "id": "789",
+    "name": "Jane Doe",
+    "email": "jane@university.edu",
+    "gender": "F",
+    "birthday": "2002-04-15T00:00:00.000Z",
+    "institution_id": "1",
+    "career_id": "3"
+  }
+}
+```
+
+### Error responses
+
+| Status | Code | Description |
+| ------ | ---- | ----------- |
+| `400`  | —    | Invalid input or validation failure. |
+| `400`  | `DOMAIN_ERROR` | The email domain is not permitted for the institution. |
+| `409`  | `P2002` | A user with this email already exists. |
+| `500`  | —    | Internal server error. |
+
+---
+
+## GET /api/users/[id]/interview
+
+Returns a paginated list of completed interviews (those that have a generated result) for a specific user.
+
+**Auth:** Supabase session cookie required. You can only request your own interviews — the `id` in the path must match the authenticated user's database ID.
+
+### Path parameters
+
+<ParamField path="id" type="string" required>
+  The database ID of the user whose interviews to retrieve. Must match the authenticated user's ID.
+</ParamField>
+
+### Query parameters
+
+<ParamField query="page" type="number" default="1">
+  Page number for pagination.
+</ParamField>
+
+<ParamField query="limit" type="number" default="6">
+  Number of interviews per page. Ignored when `type=stats` — in that case the response is always limited to the 10 most recent interviews.
+</ParamField>
+
+<ParamField query="type" type="string">
+  Pass `stats` to retrieve the 10 most recent interviews for statistics display. Pagination is disabled in this mode.
+</ParamField>
+
+### Response fields
+
+<ResponseField name="data" type="object[]" required>
+  Array of serialized interview objects.
+
+  <Expandable title="interview properties">
+    <ResponseField name="id" type="string" required>
+      Interview ID.
+    </ResponseField>
+    <ResponseField name="title" type="string" required>
+      Interview title.
+    </ResponseField>
+    <ResponseField name="job_description" type="string" required>
+      Job description text.
+    </ResponseField>
+    <ResponseField name="resume" type="string" required>
+      Extracted resume text.
+    </ResponseField>
+    <ResponseField name="user_id" type="string" required>
+      Owner user ID.
+    </ResponseField>
+    <ResponseField name="created_at" type="string" required>
+      ISO 8601 creation timestamp.
+    </ResponseField>
+  </Expandable>
+</ResponseField>
+
+<ResponseField name="pagination" type="object" required>
+  Pagination metadata.
+
+  <Expandable title="pagination properties">
+    <ResponseField name="total" type="number" required>
+      Total number of interviews with results.
+    </ResponseField>
+    <ResponseField name="page" type="number" required>
+      Current page number.
+    </ResponseField>
+    <ResponseField name="limit" type="number" required>
+      Page size used.
+    </ResponseField>
+    <ResponseField name="pages" type="number" required>
+      Total number of pages.
+    </ResponseField>
+  </Expandable>
+</ResponseField>
+
+### Example
+
+<CodeGroup>
+
+```bash Paginated list
+curl "https://your-domain.com/api/users/789/interview?page=1&limit=6" \
+  -H "Cookie: <supabase-session-cookie>"
+```
+
+```bash Statistics mode
+curl "https://your-domain.com/api/users/789/interview?type=stats" \
+  -H "Cookie: <supabase-session-cookie>"
+```
+
+</CodeGroup>
+
+**200 — Success**
+
+```json
+{
+  "data": [
+    {
+      "id": "clx1abc23def456",
+      "title": "Backend Engineer Interview",
+      "job_description": "We are looking for a backend engineer...",
+      "resume": "Jane Doe\nSoftware Engineer...",
+      "user_id": "789",
+      "created_at": "2024-11-01T14:32:00.000Z"
+    }
+  ],
+  "pagination": {
+    "total": 12,
+    "page": 1,
+    "limit": 6,
+    "pages": 2
+  }
+}
+```
+
+### Error responses
+
+| Status | Description |
+| ------ | ----------- |
+| `401`  | No authenticated session. |
+| `403`  | The `id` in the path does not match the authenticated user. |
+| `404`  | The authenticated user was not found in the database. |
+| `500`  | Failed to query the database. |
+
+---
+
+## GET /api/profile
+
+Returns the full profile of the currently authenticated user, including their institution and career name details resolved from the linked institution and career records.
+
+**Auth:** Supabase session cookie required.
+
+### Response fields
+
+<ResponseField name="id" type="string" required>
+  User's database ID (serialized from BigInt to string).
+</ResponseField>
+
+<ResponseField name="name" type="string" required>
+  User's full name.
+</ResponseField>
+
+<ResponseField name="email" type="string" required>
+  User's email address.
+</ResponseField>
+
+<ResponseField name="gender" type="string" required>
+  User's gender.
+</ResponseField>
+
+<ResponseField name="birthday" type="string" required>
+  User's date of birth in `YYYY-MM-DD` format.
+</ResponseField>
+
+<ResponseField name="institution_id" type="string" required>
+  Institution ID (serialized to string).
+</ResponseField>
+
+<ResponseField name="institution_name" type="string" required>
+  Name of the user's institution.
+</ResponseField>
+
+<ResponseField name="career_id" type="string" required>
+  Career ID (serialized to string).
+</ResponseField>
+
+<ResponseField name="career_name" type="string" required>
+  Name of the user's career/program.
+</ResponseField>
+
+<ResponseField name="authId" type="string" required>
+  The Supabase Auth UUID linked to this user.
+</ResponseField>
+
+### Example
+
+```bash cURL
+curl https://your-domain.com/api/profile \
+  -H "Cookie: <supabase-session-cookie>"
+```
+
+**200 — Success**
+
+```json
+{
+  "id": "789",
+  "name": "Jane Doe",
+  "email": "jane@university.edu",
+  "gender": "F",
+  "birthday": "2002-04-15",
+  "institution_id": "1",
+  "institution_name": "Universidad Nacional",
+  "career_id": "3",
+  "career_name": "Computer Engineering",
+  "authId": "supabase-auth-uuid-here"
+}
+```
+
+### Error responses
+
+| Status | Description |
+| ------ | ----------- |
+| `401`  | No authenticated session. |
+| `404`  | User profile not found in the database. |
+| `500`  | Internal server error. |
+
+---
+
+## GET /api/institutions
+
+Returns a list of all active institutions.
+
+### Response fields
+
+<ResponseField name="institutions" type="object[]" required>
+  Array of active institution objects.
+
+  <Expandable title="institution properties">
+    <ResponseField name="id" type="string" required>
+      Institution ID (serialized to string).
+    </ResponseField>
+    <ResponseField name="name" type="string" required>
+      Institution name.
+    </ResponseField>
+  </Expandable>
+</ResponseField>
+
+### Example
+
+```bash cURL
+curl https://your-domain.com/api/institutions
+```
+
+**200 — Success**
+
+```json
+{
+  "institutions": [
+    { "id": "1", "name": "Universidad Nacional" },
+    { "id": "2", "name": "Instituto Tecnológico" }
+  ]
+}
+```
+
+---
+
+## GET /api/institutions/[id]/careers
+
+Returns all careers associated with an active institution.
+
+### Path parameters
+
+<ParamField path="id" type="string" required>
+  The institution ID. Must be a valid integer.
+</ParamField>
+
+### Response fields
+
+<ResponseField name="careers" type="object[]" required>
+  Array of career objects for the institution.
+
+  <Expandable title="career properties">
+    <ResponseField name="id" type="string" required>
+      Career ID (serialized to string).
+    </ResponseField>
+    <ResponseField name="name" type="string" required>
+      Career/program name.
+    </ResponseField>
+  </Expandable>
+</ResponseField>
+
+### Example
+
+```bash cURL
+curl https://your-domain.com/api/institutions/1/careers
+```
+
+**200 — Success**
+
+```json
+{
+  "careers": [
+    { "id": "3", "name": "Computer Engineering" },
+    { "id": "4", "name": "Business Administration" }
+  ]
+}
+```
+
+### Error responses
+
+| Status | Description |
+| ------ | ----------- |
+| `400`  | The institution `id` is not a valid integer. |
+| `404`  | Institution not found or inactive. |
+| `500`  | Internal server error. |

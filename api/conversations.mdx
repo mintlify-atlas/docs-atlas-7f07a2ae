@@ -1,0 +1,89 @@
+---
+title: "Conversations API"
+description: "Register and track ElevenLabs conversation sessions linked to interviews."
+---
+
+The conversations API is a two-step pipeline:
+
+1. **Register** — When an ElevenLabs voice session starts, call `POST /api/conversation` to create a database record linking the `conversationId` to the `interviewId`.
+2. **Enrich** — When the session ends, ElevenLabs calls the webhook at `POST /api/conversation/webhook` with the full transcript and metadata. See [Webhooks](/api/webhooks) for the full webhook reference.
+
+---
+
+## POST /api/conversation
+
+Registers a new conversation session or updates an existing one for a given interview. Call this endpoint at the start of an ElevenLabs voice session before the conversation ID is known to the webhook.
+
+If a conversation already exists for the given `interviewId`, the record is updated with the new `conversationId`.
+
+### Request body
+
+<ParamField body="conversationId" type="string" required>
+  The ElevenLabs conversation ID returned when starting a voice session.
+</ParamField>
+
+<ParamField body="interviewId" type="string" required>
+  The ID of the interview this conversation belongs to.
+</ParamField>
+
+### Response fields
+
+<ResponseField name="message" type="string" required>
+  Confirmation message. Either `"Conversación guardada"` (new record) or `"Conversación actualizada"` (existing record updated).
+</ResponseField>
+
+### Example
+
+<CodeGroup>
+
+```bash cURL
+curl -X POST https://your-domain.com/api/conversation \
+  -H "Content-Type: application/json" \
+  -d '{
+    "conversationId": "conv_abc123xyz",
+    "interviewId": "clx1abc23def456"
+  }'
+```
+
+```javascript fetch
+const response = await fetch('/api/conversation', {
+  method: 'POST',
+  headers: { 'Content-Type': 'application/json' },
+  body: JSON.stringify({
+    conversationId: 'conv_abc123xyz',
+    interviewId: 'clx1abc23def456',
+  }),
+});
+const data = await response.json();
+```
+
+</CodeGroup>
+
+**200 — New conversation saved**
+
+```json
+{
+  "message": "Conversación guardada"
+}
+```
+
+**200 — Existing conversation updated**
+
+```json
+{
+  "message": "Conversación actualizada"
+}
+```
+
+### Error responses
+
+| Status | Description |
+| ------ | ----------- |
+| `400`  | `conversationId` or `interviewId` is missing from the request body. |
+| `500`  | Internal server error while saving to the database. |
+
+---
+
+<Note>
+  Once the ElevenLabs session ends, the platform automatically receives a signed webhook at `POST /api/conversation/webhook`. The webhook enriches the conversation record with the full transcript and triggers Gemini AI feedback generation. See [Webhooks](/api/webhooks) for details on the webhook event structure and signature verification.
+</Note>

@@ -1,0 +1,177 @@
+---
+title: "Database schema"
+description: "Every Prisma model in InterviewLab — fields, types, constraints, and relationships — sourced directly from prisma/schema.prisma."
+---
+
+InterviewLab uses PostgreSQL via Prisma ORM. The schema is defined in `prisma/schema.prisma`. The database URL is supplied through the `DATABASE_URL` environment variable.
+
+All tables use snake_case names via `@@map` directives. The sections below document every model in dependency order (look-up tables first, then entities that reference them).
+
+<Note>
+  `BigInt` primary keys auto-increment. `String @db.Uuid` primary keys are either auto-generated with `@default(uuid())` or supplied externally (for `User.id`, which is set in application code with `randomUUID()`).
+</Note>
+
+## Area
+
+Maps to the `area` table. Represents a field of study (e.g., Engineering, Business).
+
+| Field | Type | Constraints | Description |
+|---|---|---|---|
+| `id` | `BigInt` | PK, auto-increment | Surrogate primary key |
+| `name` | `String` | — | Display name of the area |
+
+**Relations:** has many `Career` records.
+
+## Institution
+
+Maps to the `institution` table. Represents a subscribing educational institution.
+
+| Field | Type | Constraints | Description |
+|---|---|---|---|
+| `id` | `BigInt` | PK, auto-increment | Surrogate primary key |
+| `name` | `String` | — | Institution name |
+| `email` | `String` | Indexed | Contact / admin login email |
+| `phone` | `String` | — | Contact phone number |
+| `is_active` | `Boolean` | — | Whether the institution's subscription is active |
+| `created_at` | `DateTime` | default `now()` | Record creation timestamp |
+
+**Relations:** has many `Career`, `User`, and `InstitutionEmailDomain` records.
+
+<Note>
+  `is_active` is checked by `adminMiddleware` before granting access to admin routes. If an institution is deactivated, its admins receive a `403` response even if they have a valid session.
+</Note>
+
+## InstitutionEmailDomain
+
+Maps to the `institution_email_domains` table. Stores the allowed email domains for each institution. Used to validate student email addresses at registration.
+
+| Field | Type | Constraints | Description |
+|---|---|---|---|
+| `id` | `BigInt` | PK, auto-increment | Surrogate primary key |
+| `institution_id` | `BigInt` | FK → `Institution` | Owning institution |
+| `email_domain` | `String` | — | Domain string, e.g. `uc.cl` |
+
+**Unique constraint:** `(institution_id, email_domain)` — the same domain cannot be registered twice for the same institution.
+
+## Career
+
+Maps to the `career` table. A career (degree programme) belongs to one institution and one area of study.
+
+| Field | Type | Constraints | Description |
+|---|---|---|---|
+| `id` | `BigInt` | PK, auto-increment | Surrogate primary key |
+| `area_id` | `BigInt` | FK → `Area`, indexed | Area of study |
+| `institution_id` | `BigInt` | FK → `Institution`, indexed | Owning institution |
+| `name` | `String` | — | Career name |
+
+**Relations:** belongs to `Area` and `Institution`; has many `User` records.
+
+## User
+
+Maps to the `user` table. Represents a registered student.
+
+| Field | Type | Constraints | Description |
+|---|---|---|---|
+| `id` | `String` | PK, UUID | Application-generated UUID (`randomUUID()`) |
+| `name` | `String` | — | Full name |
+| `email` | `String` | Unique | Login email |
+| `birthday` | `DateTime` | `@db.Date` | Date of birth (date only, no time) |
+| `institution_id` | `BigInt` | FK → `Institution`, indexed | Enrolled institution |
+| `career_id` | `BigInt` | FK → `Career`, indexed | Enrolled career |
+| `authId` | `String` | Unique | Supabase Auth user ID |
+| `gender` | `String` | default `"Masculino"` | Self-reported gender |
+
+**Relations:** belongs to `Career` and `Institution`; has many `Interview` records.
+
+<Tip>
+  `authId` is the bridge between Supabase Auth and the application database. API routes resolve the Prisma `User` by calling `prisma.user.findUnique({ where: { authId: supabaseUser.id } })`.
+</Tip>
+
+## Interview
+
+Maps to the `interview` table. A single interview session linked to one student.
+
+| Field | Type | Constraints | Description |
+|---|---|---|---|
+| `id` | `String` | PK, UUID, `@default(uuid())` | Auto-generated UUID |
+| `user_id` | `String` | FK → `User`, UUID, indexed | Owning student |
+| `title` | `String` | 3–50 chars (enforced in API) | User-supplied session label |
+| `job_description` | `String` | 10–4,500 chars (enforced in API) | Full job posting text |
+| `created_at` | `DateTime` | default `now()` | Timestamp |
+| `resume` | `String` | — | Plain text extracted from uploaded PDF |
+
+**Relations:** belongs to `User`; has at most one `Conversation` and one `InterviewResult`.
+
+## Conversation
+
+Maps to the `conversation` table. Created as soon as a student starts an ElevenLabs session, then populated by the webhook when the session ends.
+
+| Field | Type | Constraints | Description |
+|---|---|---|---|
+| `id` | `String` | PK | ElevenLabs conversation ID (string, set by ElevenLabs) |
+| `details` | `Json?` | Nullable | Full ElevenLabs event payload (transcript, analysis, metadata) |
+| `interview_id` | `String` | FK → `Interview`, UUID, unique, indexed | Linked interview |
+
+**Relations:** belongs to `Interview` (one-to-one).
+
+<Note>
+  The `id` is supplied by ElevenLabs, not auto-generated. The row is inserted at session start with only `id` and `interview_id`. The `details` JSON is filled in by `POST /api/conversation/webhook` after the session ends.
+</Note>
+
+## InterviewResult
+
+Maps to the `interview_result` table. Stores the structured feedback written by Gemini after the webhook fires.
+
+| Field | Type | Constraints | Description |
+|---|---|---|---|
+| `id` | `String` | PK, UUID, `@default(uuid())` | Auto-generated UUID |
+| `interview_id` | `String` | FK → `Interview`, UUID, unique, indexed | Linked interview |
+| `claridadNota` | `Int` | — | Clarity score (1–10, 0 if not evaluated) |
+| `claridadRazon` | `String` | — | Clarity rationale and improvement suggestion |
+| `profesionalismoNota` | `Int` | — | Professionalism score |
+| `profesionalismoRazon` | `String` | — | Professionalism rationale |
+| `tecnicaNota` | `Int` | — | Technical knowledge score |
+| `tecnicaRazon` | `String` | — | Technical rationale |
+| `interesNota` | `Int` | — | Interest / motivation score |
+| `interesRazon` | `String` | — | Interest rationale |
+| `ejemplosNota` | `Int` | — | Examples quality score |
+| `ejemplosRazon` | `String` | — | Examples rationale |
+| `resultadoNota` | `Int` | — | Overall match percentage (1–100) |
+| `resultadoRazon` | `String` | — | Overall summary and recommendation |
+| `createdAt` | `DateTime` | default `now()` | When the record was first created |
+| `updatedAt` | `DateTime` | `@updatedAt` | Automatically updated on every write |
+
+**Relations:** belongs to `Interview` (one-to-one).
+
+### Score semantics
+
+| Score range | Meaning |
+|---|---|
+| `0` | Criterion could not be evaluated (insufficient transcript content) |
+| `1–4` | Not passed. Rationale includes a concrete improvement suggestion. |
+| `5–9` | Passed. Rationale explains why and may suggest further improvement. |
+| `10` | Exceptional. Rationale explains why — no improvement suggestion. |
+
+The `resultadoNota` field uses a different scale:
+
+| Range | Label |
+|---|---|
+| 1–30 | Very poor — significant improvement needed |
+| 31–50 | Poor — partial fit |
+| 51–70 | Acceptable — good responses |
+| 71–90 | Good — strong candidate |
+| 91–100 | Excellent — perfect fit |
+
+The feedback page uses thresholds `50` (yellow) and `70` (green) to colour the overall progress bar.
+
+## Entity relationship overview
+
+```
+Area ──< Career >── Institution
+                        │
+                        ├──< InstitutionEmailDomain
+                        └──< User ──< Interview ──── Conversation
+                                               └──── InterviewResult
+```
+
+Each `Interview` has at most one `Conversation` and at most one `InterviewResult`. Both relationships are optional (`?`) on the `Interview` side of the Prisma schema.

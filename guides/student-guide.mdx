@@ -1,0 +1,123 @@
+---
+title: "Student guide"
+description: "A complete walkthrough of InterviewLab for students — from your first login to tracking your improvement over time."
+---
+
+InterviewLab lets you practice job interviews against an AI interviewer named Alejandro. This guide covers everything you need to go from your first login to a consistent practice routine.
+
+## The home dashboard
+
+After you log in, you land on the home page at `/home`. This page introduces you to the platform and has one primary action: starting a new interview simulation.
+
+The page explains how InterviewLab works at a high level:
+
+1. Upload your CV so the system can analyze your background.
+2. Describe the job you are applying for.
+3. Start the simulation and respond as you would in a real interview.
+4. Review your feedback and practice again.
+
+The **"Comenzar una entrevista"** button in the center of the page takes you directly to `/entrevista`.
+
+<Tip>
+Your profile and full interview history are always accessible from the navigation. Visit `/perfil` at any time to review past sessions or check your statistics.
+</Tip>
+
+---
+
+## Starting a new interview
+
+Navigate to `/entrevista` to begin. The page is split into two columns:
+
+- **Left column** — Tips on how the simulator works, success strategies, and a list of the five criteria that will be evaluated.
+- **Right column** — The two-step interview flow.
+
+### Step 1: Fill in the setup form
+
+<Steps>
+  <Step title="Upload your CV">
+    Click the file selector and choose a **PDF** file of your resume. The system reads this to understand your background, skills, and experience before generating questions.
+  </Step>
+  <Step title="Enter the job title">
+    Type the name of the role you are practicing for in the **Puesto de trabajo** field (for example, "Frontend Developer" or "Data Analyst"). This becomes the title of the interview session in your history.
+  </Step>
+  <Step title="Paste the job description">
+    In the **Descripción del trabajo** textarea, paste the full job posting from LinkedIn, the company's website, or wherever you found it. The more detail you provide, the more targeted Alejandro's questions will be.
+    <Tip>
+      Copy the exact posting text, including requirements and responsibilities. A precise description produces the most realistic interview questions.
+    </Tip>
+  </Step>
+  <Step title="Submit the form">
+    Click **Enviar**. The button is disabled until all three fields are filled in. The system uploads your CV and job description, then switches you to the conversation view automatically.
+  </Step>
+</Steps>
+
+### Step 2: The conversation
+
+Once the form is submitted, the right column transitions to the live interview. Alejandro will ask you questions tailored to your CV and the job description you provided. Answer as you would in a real interview.
+
+When the conversation ends, your responses are analyzed and your feedback is generated. You are redirected to `/feedback/[id]` where you can review the full evaluation.
+
+<Note>
+Feedback generation can take a few seconds after the conversation ends. The feedback page will refresh automatically while it waits for results — you do not need to do anything.
+</Note>
+
+---
+
+## Viewing past interviews and feedback
+
+Your complete interview history lives on your profile page at `/perfil`, under the **Historial de Entrevistas** section.
+
+Each interview card shows:
+- The job title you entered when setting up the session.
+- The job description snippet.
+- The date the interview took place.
+- A **"Ver Feedback"** button that opens the full evaluation at `/feedback/[id]`.
+
+Up to **6 interviews** are shown per page. Use the pagination controls at the bottom of the list to navigate older sessions. If you have not done any interviews yet, a prompt will invite you to start your first one.
+
+---
+
+## Tracking progress over time
+
+Your profile page also includes a **Estadísticas de Rendimiento** section. Click the section header to expand it and reveal three charts:
+
+| Chart | What it shows |
+|---|---|
+| **Puntuación Promedio por Criterio** | A bar chart of your average score across all five evaluation criteria. |
+| **Evolución de Puntuación General** | An area chart showing how your overall match percentage has changed session by session. |
+| **Evolución por Criterio** | A multi-line chart tracking each individual criterion over time. |
+
+<Note>
+Statistics are calculated from your **last 10 interviews** with completed feedback. Sessions where feedback is still pending are excluded.
+</Note>
+
+The criteria tracked in these charts are: Técnica, Interés, Claridad, Ejemplos, and Profesionalismo. See the [Understanding your feedback](/guides/understanding-feedback) guide for what each one means.
+
+---
+
+## Tips for getting the most out of each session
+
+**Prepare your materials before you start.** Have your up-to-date CV ready as a PDF and the exact job posting open in another tab before navigating to `/entrevista`.
+
+**Use the STAR method.** Structure behavioral answers around Situation, Task, Action, and Result. The sidebar on the interview page lists this as the recommended approach, and the AI evaluates whether your answers include concrete examples.
+
+**Be specific.** Vague answers score lower on Técnica and Ejemplos. Name the technologies, tools, and outcomes from your real experience.
+
+**Maintain a professional tone throughout.** Alejandro evaluates both what you say and how you say it. Avoid informal language even though it is a simulation.
+
+**Ask for clarification when needed.** If a question is unclear, it is acceptable — and realistic — to ask Alejandro to rephrase it.
+
+**Practice the same role multiple times.** Use the statistics charts to see whether your scores improve across sessions targeting the same job type.
+
+---
+
+## Related pages
+
+<CardGroup cols={2}>
+  <Card title="Understanding your feedback" icon="chart-bar" href="/guides/understanding-feedback">
+    Learn what each evaluation criterion means and how to act on improvement suggestions.
+  </Card>
+  <Card title="Profile management" icon="user" href="/guides/profile-management">
+    Update your personal information and review your account details.
+  </Card>
+</CardGroup>

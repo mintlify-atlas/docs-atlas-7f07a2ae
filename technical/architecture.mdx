@@ -1,0 +1,222 @@
+---
+title: "Architecture overview"
+description: "A technical map of InterviewLab — the stack, directory layout, route groups, middleware, and the key data flows that connect every part of the system."
+---
+
+InterviewLab is a Next.js 15 application that ties together four external services — Supabase, ElevenLabs, Google Gemini, and PostgreSQL — around a single Prisma-managed database. All application code lives under `src/` and follows the App Router conventions.
+
+## Technology stack
+
+| Layer | Technology | Version |
+|---|---|---|
+| Framework | Next.js (App Router) | 15.2.4 |
+| Language | TypeScript | ^5 |
+| Styling | Tailwind CSS | ^4 |
+| ORM | Prisma | ^6.5.0 |
+| Database | PostgreSQL | — |
+| Authentication | Supabase Auth (`@supabase/ssr`) | ^0.6.1 |
+| Voice AI | ElevenLabs (`@11labs/react`) | ^0.1.3 |
+| Feedback AI | Google Gemini (`@google/genai`) | ^1.0.0 |
+| PDF parsing | `pdf-parse` | ^1.1.1 |
+| Charts | Recharts | ^2.15.3 |
+| Icons | Lucide React, React Icons | — |
+
+`pdf-parse` is declared as a `serverExternalPackages` entry in `next.config.ts` so it runs only on the server and is never bundled for the browser.
+
+## Directory structure
+
+```
+src/
+├── app/
+│   ├── (auth)/           # Authenticated student routes
+│   │   ├── entrevista/   # Interview simulator page
+│   │   ├── feedback/[id] # Feedback results page
+│   │   ├── home/         # Student dashboard
+│   │   └── perfil/       # Student profile page
+│   ├── (admin)/          # Institution admin routes
+│   │   └── admin/        # Admin dashboard pages
+│   ├── (public)/         # Unauthenticated routes
+│   │   ├── login/
+│   │   ├── register/
+│   │   ├── recuperar-password/
+│   │   ├── reset-password/
+│   │   ├── terms/
+│   │   └── privacy/
+│   ├── api/              # Route handlers
+│   │   ├── admin/        # Admin validation
+│   │   ├── auth/         # Auth helpers (user-info)
+│   │   ├── conversation/ # Conversation save + webhook
+│   │   ├── institutions/ # Institution lookup
+│   │   ├── interview/    # Interview CRUD + PDF parsing
+│   │   ├── interview-performance-metrics/
+│   │   ├── interview-result/[interviewId]/
+│   │   ├── profile/      # Student profile
+│   │   └── users/        # User management
+│   └── auth/             # Supabase auth callback + confirm
+├── components/           # Shared React components
+├── context/
+│   └── AuthContext.tsx   # Global auth state (user, isAdmin, profile)
+├── lib/
+│   └── prisma.ts         # Singleton PrismaClient
+├── middleware.ts          # Root Next.js middleware
+├── middleware/
+│   └── adminMiddleware.ts # Admin role check helper
+├── types/
+│   ├── types.ts           # Shared TypeScript interfaces
+│   └── vars.ts            # Default fallback values
+└── utils/
+    ├── functions/
+    │   ├── saveUser.ts    # Registration logic
+    │   └── serializeData.ts
+    ├── supabase/
+    │   ├── client.ts      # Browser Supabase client
+    │   ├── server.ts      # Server Supabase client
+    │   └── middleware.ts  # Session refresh helper
+    └── validations/
+        ├── validateInstitutionEmail.ts
+        └── checkInstitutionSubscription.ts
+```
+
+## Route groups
+
+Next.js route groups use parenthesised folder names to apply shared layouts without affecting the URL path.
+
+<CardGroup cols={3}>
+  <Card title="(auth)" icon="lock">
+    All pages that require a logged-in student: the interview simulator (`/entrevista`), feedback results (`/feedback/[id]`), the home dashboard, and the profile page. Shares a layout that includes the student navigation bar.
+  </Card>
+  <Card title="(admin)" icon="building-columns">
+    The institution admin dashboard at `/admin/dashboard`. Protected by both Supabase session validation and `adminMiddleware`, which checks that the authenticated user's email matches an `Institution` record with `is_active = true`.
+  </Card>
+  <Card title="(public)" icon="globe">
+    Landing page, login, registration, password recovery, terms, and privacy policy. Accessible without authentication. The middleware explicitly allows all routes in this group to pass through without a session check.
+  </Card>
+</CardGroup>
+
+## Middleware
+
+Route protection is handled in `src/middleware.ts`, which runs on every request that is not a static asset, image, or `favicon.ico`.
+
+```typescript
+// src/middleware.ts
+const publicRoutes = [
+  '/', '/login', '/register', '/auth/confirm',
+  '/auth/reset-password', '/auth/callback',
+  '/admin/login', '/terms', '/privacy',
+  '/recuperar-password', '/reset-password', '/reset-password/confirma'
+];
+```
+
+<Steps>
+  <Step title="Public route check">
+    If the request path matches one of the public routes listed above, the middleware calls `NextResponse.next()` immediately — no session is required.
+  </Step>
+  <Step title="Admin route check">
+    If the path starts with `/admin/dashboard`, the middleware creates a server-side Supabase client, verifies the session, then calls `/api/admin/validate` internally. A non-200 response redirects to `/`.
+  </Step>
+  <Step title="Session refresh for all other routes">
+    All remaining (authenticated) routes go through `updateSession` from `src/utils/supabase/middleware.ts`, which refreshes the Supabase auth token and redirects unauthenticated visitors to `/login`.
+  </Step>
+</Steps>
+
+`adminMiddleware` (`src/middleware/adminMiddleware.ts`) is a reusable helper called by API route handlers in the `admin/` group. It looks up the authenticated user's email in the `institution` table and forwards the `institution_id` as a request header (`x-institution-id`) so downstream handlers do not need to repeat the lookup.
+
+## Key data flows
+
+### 1. Student registration
+
+<Steps>
+  <Step title="Submit registration form">
+    The client POSTs to the `/register` page action with email, password, name, birthday, gender, `institution_id`, and `career_id`.
+  </Step>
+  <Step title="Validate email domain">
+    `saveUser` calls `validateInstitutionEmail`, which queries `InstitutionEmailDomain` for all allowed domains for the chosen institution and checks that the submitted email's domain is on the list.
+  </Step>
+  <Step title="Create Supabase Auth user">
+    `supabase.auth.signUp` creates the identity in Supabase. The returned `authUser.id` becomes the `authId` on the Prisma `User` record.
+  </Step>
+  <Step title="Create Prisma User record">
+    `prisma.user.upsert` writes the profile to the `user` table. If the Prisma write fails, the Supabase Auth entry is deleted via `supabase.auth.admin.deleteUser` to keep both stores in sync.
+  </Step>
+</Steps>
+
+### 2. Student creates an interview
+
+<Steps>
+  <Step title="POST /api/interview">
+    The client sends a multipart form containing the PDF file, a title, and the job description text.
+  </Step>
+  <Step title="Parse PDF">
+    The server uses `pdf-parse` to extract plain text from the uploaded PDF. The raw text is stored as the `resume` field — it is never stored as binary.
+  </Step>
+  <Step title="Persist to database">
+    `prisma.interview.create` writes the interview record linked to the authenticated user's database ID (resolved from `authId`). The API returns the new `interviewId`, `resume` text, `jobDescription`, and `title` to the client.
+  </Step>
+</Steps>
+
+### 3. ElevenLabs voice session
+
+<Steps>
+  <Step title="Start session">
+    The `Conversation` component calls `conversation.startSession({ agentId: process.env.NEXT_PUBLIC_AGENT_ID })` from `@11labs/react`. The agent's system prompt is overridden at runtime to inject the student's extracted resume and job description.
+  </Step>
+  <Step title="Save conversation ID">
+    Immediately after `startSession` resolves, the client POSTs to `/api/conversation` with the `conversationId` and `interviewId`. This creates a `Conversation` row so the incoming webhook can later be matched to the correct interview.
+  </Step>
+  <Step title="End session">
+    The student presses **Detener entrevista**, calling `conversation.endSession()`. The UI transitions to the finished state and enables the **Ver feedback** button.
+  </Step>
+</Steps>
+
+### 4. ElevenLabs webhook → Gemini feedback
+
+<Steps>
+  <Step title="Webhook delivery">
+    After the conversation fully closes, ElevenLabs sends a POST to `/api/conversation/webhook` with the full conversation payload (transcript, metadata, analysis).
+  </Step>
+  <Step title="Signature verification">
+    The handler validates the `ElevenLabs-Signature` header using HMAC-SHA256 against `NEXT_PUBLIC_WEBHOOK_SECRET`. Requests older than 30 minutes are rejected.
+  </Step>
+  <Step title="Store conversation details">
+    The full `event.data` payload is written to `conversation.details` (a JSON column) for the matching conversation record.
+  </Step>
+  <Step title="Gemini analysis">
+    A `GoogleGenAI` client calls `gemini-2.5-flash` with the formatted transcript, the student's resume, and the job description. A structured JSON schema enforces the five-criterion output shape.
+  </Step>
+  <Step title="Persist feedback">
+    `prisma.interviewResult.upsert` writes (or updates) the scores and rationales for all five criteria plus the overall `resultadoNota` / `resultadoRazon` match percentage.
+  </Step>
+</Steps>
+
+### 5. Student views feedback
+
+<Steps>
+  <Step title="Navigate to /feedback/[id]">
+    After the interview ends, the student clicks **Ver feedback** and is routed to `/feedback/[interviewId]`.
+  </Step>
+  <Step title="Poll for result">
+    The page calls `GET /api/interview-result/[interviewId]`. If Gemini has not yet written the result, the API returns `202 Accepted`. The page schedules another request after 3 seconds (`POLLING_INTERVAL = 3000`).
+  </Step>
+  <Step title="Display results">
+    Once a `200` response arrives, the page maps the five criteria from the `InterviewResult` record into `ProcessedEvaluationCriterion` objects and renders scores, pass/fail badges, and written rationales. The overall match percentage comes from `resultadoNota` (1–100 scale).
+  </Step>
+</Steps>
+
+## Prisma client singleton
+
+```typescript
+// src/lib/prisma.ts
+const globalForPrisma = global as unknown as { prisma: PrismaClient };
+
+export const prisma =
+  globalForPrisma.prisma ||
+  new PrismaClient();
+
+if (process.env.NODE_ENV !== 'production') globalForPrisma.prisma = prisma;
+```
+
+In development, the client is attached to `global` to survive hot-module reloads without exhausting the connection pool. In production, a fresh `PrismaClient` is used per cold start.
+
+<Note>
+  `prisma generate` runs automatically as part of `npm run build` and as a `postinstall` script, so the generated client is always in sync with the schema.
+</Note>

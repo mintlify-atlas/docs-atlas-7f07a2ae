@@ -1,0 +1,249 @@
+---
+title: "Webhooks"
+description: "Receive post-conversation events from ElevenLabs, verify signatures, and trigger AI feedback generation."
+---
+
+## POST /api/conversation/webhook
+
+This endpoint is called by ElevenLabs automatically after a voice conversation ends. It:
+
+1. Verifies the request signature using HMAC-SHA256.
+2. Looks up the conversation record by the `conversation_id` in the event data.
+3. Persists the full conversation details (transcript, metadata) to the database.
+4. Sends the transcript, CV, and job description to **Gemini 2.5 Flash** for structured feedback evaluation.
+5. Upserts the generated feedback as an `InterviewResult` record.
+
+<Warning>
+  All requests to this endpoint must include a valid `ElevenLabs-Signature` header. Requests with a missing, malformed, or expired signature are rejected with `401`. You must set the `NEXT_PUBLIC_WEBHOOK_SECRET` environment variable to the signing secret provided in your ElevenLabs dashboard.
+</Warning>
+
+---
+
+## Signature verification
+
+ElevenLabs signs every webhook request using HMAC-SHA256. The signature is delivered in the `ElevenLabs-Signature` header as a comma-separated string:
+
+```
+ElevenLabs-Signature: t=1730467200,v0=abc123def456...
+```
+
+| Component | Description |
+| --------- | ----------- |
+| `t`       | Unix timestamp (seconds) of when the request was sent. |
+| `v0`      | HMAC-SHA256 hex digest prefixed with `v0=`. |
+
+### Verification algorithm
+
+The server reconstructs the signed message as `{timestamp}.{raw_request_body}` and computes:
+
+```
+HMAC-SHA256(key=NEXT_PUBLIC_WEBHOOK_SECRET, message="{t}.{body}")
+```
+
+The resulting digest (prefixed with `v0=`) must match the `v0` value in the header.
+
+### Timestamp tolerance
+
+Requests older than **30 minutes** are rejected to prevent replay attacks. Ensure your server clock is synchronized.
+
+---
+
+## Request headers
+
+<ParamField header="ElevenLabs-Signature" type="string" required>
+  Comma-separated signature string in the format `t=<unix_timestamp>,v0=<hmac_hex>`.
+</ParamField>
+
+<ParamField header="Content-Type" type="string" required>
+  Must be `application/json`.
+</ParamField>
+
+---
+
+## Event payload
+
+The request body is the raw JSON event sent by ElevenLabs. The webhook handler reads `event.data` for the following fields:
+
+<ParamField body="data.conversation_id" type="string" required>
+  The ElevenLabs conversation ID. Used to look up the corresponding record created by `POST /api/conversation`.
+</ParamField>
+
+<ParamField body="data.transcript" type="object[]" required>
+  Array of transcript entries from the conversation.
+
+  <Expandable title="transcript entry properties">
+    <ParamField body="role" type="string" required>
+      Speaker role. Either `"user"` (the candidate) or `"agent"` (the interviewer AI).
+    </ParamField>
+    <ParamField body="message" type="string">
+      The spoken message content for this turn.
+    </ParamField>
+  </Expandable>
+</ParamField>
+
+### Example payload
+
+```json
+{
+  "data": {
+    "conversation_id": "conv_abc123xyz",
+    "transcript": [
+      {
+        "role": "agent",
+        "message": "Tell me about yourself and your experience."
+      },
+      {
+        "role": "user",
+        "message": "I have 3 years of experience working with Node.js and TypeScript..."
+      },
+      {
+        "role": "agent",
+        "message": "Can you describe a challenging project you worked on?"
+      },
+      {
+        "role": "user",
+        "message": "I led the migration of a monolithic API to microservices at my previous company..."
+      }
+    ]
+  }
+}
+```
+
+---
+
+## Gemini feedback schema
+
+After receiving the webhook, the server calls Gemini 2.5 Flash with the transcript, CV, and job description. Gemini returns a structured JSON object matching the following schema, which is then stored as an `InterviewResult` record.
+
+<ResponseField name="criterios" type="object" required>
+  Evaluation scores and rationales for each criterion.
+
+  <Expandable title="criterios properties">
+    <ResponseField name="claridad" type="object" required>
+      Clarity of the candidate's responses.
+      <Expandable title="properties">
+        <ResponseField name="nota" type="number" required>
+          Score from 0 to 10. 5 is the passing threshold. 0 means insufficient data.
+        </ResponseField>
+        <ResponseField name="razon" type="string" required>
+          Reasoning and improvement suggestion (omitted when `nota` is 10; only reasoning when `nota` is 0).
+        </ResponseField>
+      </Expandable>
+    </ResponseField>
+    <ResponseField name="profesionalismo" type="object" required>
+      Professionalism and appropriate language.
+      <Expandable title="properties">
+        <ResponseField name="nota" type="number" required>Score 0–10.</ResponseField>
+        <ResponseField name="razon" type="string" required>Reasoning and suggestion.</ResponseField>
+      </Expandable>
+    </ResponseField>
+    <ResponseField name="tecnica" type="object" required>
+      Technical knowledge relevant to the role.
+      <Expandable title="properties">
+        <ResponseField name="nota" type="number" required>Score 0–10.</ResponseField>
+        <ResponseField name="razon" type="string" required>Reasoning and suggestion.</ResponseField>
+      </Expandable>
+    </ResponseField>
+    <ResponseField name="interes" type="object" required>
+      Motivation and interest in the role.
+      <Expandable title="properties">
+        <ResponseField name="nota" type="number" required>Score 0–10.</ResponseField>
+        <ResponseField name="razon" type="string" required>Reasoning and suggestion.</ResponseField>
+      </Expandable>
+    </ResponseField>
+    <ResponseField name="ejemplos" type="object" required>
+      Use of concrete examples to support claims.
+      <Expandable title="properties">
+        <ResponseField name="nota" type="number" required>Score 0–10.</ResponseField>
+        <ResponseField name="razon" type="string" required>Reasoning and suggestion.</ResponseField>
+      </Expandable>
+    </ResponseField>
+  </Expandable>
+</ResponseField>
+
+<ResponseField name="resultado" type="object" required>
+  Overall match assessment.
+
+  <Expandable title="resultado properties">
+    <ResponseField name="nota" type="number" required>
+      Match percentage from 1 to 100. Scale: 1–30 = very poor, 31–50 = poor, 51–70 = passing, 71–90 = good, 91–100 = excellent. Returns 0 if the job description is absent or unclear.
+    </ResponseField>
+    <ResponseField name="razon" type="string" required>
+      Overall summary of the candidate's performance and fit.
+    </ResponseField>
+  </Expandable>
+</ResponseField>
+
+### Example Gemini response (stored in InterviewResult)
+
+```json
+{
+  "criterios": {
+    "claridad": {
+      "nota": 8,
+      "razon": "The candidate communicated clearly and structured answers well."
+    },
+    "profesionalismo": {
+      "nota": 9,
+      "razon": "Consistently professional tone throughout the interview."
+    },
+    "tecnica": {
+      "nota": 7,
+      "razon": "Solid Node.js knowledge demonstrated, but system design depth was lacking. Suggest studying distributed systems patterns."
+    },
+    "interes": {
+      "nota": 8,
+      "razon": "Showed genuine enthusiasm. Mentioned specific features of the company they researched."
+    },
+    "ejemplos": {
+      "nota": 6,
+      "razon": "Some examples provided but not consistently using STAR format. Try: 'In project X, I did Y which resulted in Z.'"
+    }
+  },
+  "resultado": {
+    "nota": 74,
+    "razon": "Strong candidate with solid fundamentals. Technical depth on distributed systems and more structured examples would significantly improve the score."
+  }
+}
+```
+
+---
+
+## Webhook response
+
+<ResponseField name="message" type="string">
+  Returns `"Conversation updated successfully"` on success.
+</ResponseField>
+
+### Error responses
+
+| Status | Description |
+| ------ | ----------- |
+| `400`  | `conversation_id` missing from the event data. |
+| `401`  | Missing, malformed, expired, or invalid signature. |
+| `404`  | No conversation record found for the given `conversation_id`. |
+| `500`  | Internal server error during processing. |
+
+---
+
+## Environment variable
+
+| Variable | Description |
+| -------- | ----------- |
+| `NEXT_PUBLIC_WEBHOOK_SECRET` | The HMAC signing secret from the ElevenLabs dashboard. Required for signature verification. |
+
+<Note>
+  If `NEXT_PUBLIC_WEBHOOK_SECRET` is not set, all webhook requests are rejected with a `401 Webhook secret not configured` error.
+</Note>
+
+---
+
+## Registering the webhook in ElevenLabs
+
+Configure your ElevenLabs agent to send post-conversation webhooks to:
+
+```
+POST https://your-domain.com/api/conversation/webhook
+```
+
+Copy the signing secret from the ElevenLabs dashboard and set it as `NEXT_PUBLIC_WEBHOOK_SECRET` in your environment.
